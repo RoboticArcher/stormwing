@@ -82,6 +82,16 @@ export class Engine {
           tone(520, 1560, 0.52, 0.13, 'triangle')
           tone(780, 2340, 0.55, 0.07)
           break
+        case 'flagship':
+          tone(80, 155, 1.7, 0.16, 'sawtooth')
+          tone(120, 230, 1.7, 0.13, 'triangle')
+          break
+        case 'rupture':
+          tone(205, 22, 1.1, 0.26, 'sawtooth')
+          break
+        case 'beacon':
+          tone(430, 1720, 1, 0.15)
+          break
         case 'alert':
           tone(520, 390, 0.55, 0.095, 'triangle')
           break

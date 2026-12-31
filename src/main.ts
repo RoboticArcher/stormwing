@@ -1,10 +1,16 @@
+import { medals } from './records'
 import { legs } from './atolls'
 import { CombatView } from './combat'
 import { Engine } from './sound'
 import Phaser from 'phaser'
 import { Flight, clamp, DURATION, CORE } from './flight'
 import { Atolls } from './terrain'
-import { readControls, saveControls, recordScore } from './preferences'
+import {
+  readControls,
+  saveControls,
+  readRoute,
+  FlightRecord,
+} from './preferences'
 
 const element = (id: string) => document.getElementById(id)!
 const title = element('title')
@@ -32,23 +38,29 @@ const show = (id: string, value: string) => {
   const el = element(id)
   if (el.textContent !== value) el.textContent = value
 }
+function clock(seconds: number) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
 function instruments() {
   const seconds = Math.ceil((DURATION - sim.tick) / 60)
   show('score', String(sim.score).padStart(6, '0'))
   show('chain', '×' + sim.multiplier + ' · ' + sim.chain)
-  show(
-    'clock',
-    Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'),
-  )
+  show('clock', seconds < 0 ? '+' + clock(-seconds) : clock(seconds))
   show('hull', '♥'.repeat(sim.hull) + '♡'.repeat(sim.maxHull - sim.hull))
   const boss = sim.enemies.some((e) => e.midboss && e.hp > 0)
   show(
     'sector',
     sim.tick < sim.noticeUntil
       ? sim.notice
-      : boss
-        ? '⚠ Petrel'
-        : (sim.leg < 4 ? sim.leg + 1 + '/4 · ' : '') + legs[sim.leg],
+      : sim.boss
+        ? sim.cleared
+          ? 'Breakwater down'
+          : sim.boss.exposed
+            ? 'Breakwater · Core'
+            : 'Breakwater · Armor'
+        : boss
+          ? '⚠ Petrel'
+          : (sim.leg < 4 ? sim.leg + 1 + '/4 · ' : '') + legs[sim.leg],
   )
   show(
     'buff',
@@ -73,6 +85,23 @@ function instruments() {
   if (bomb.disabled !== !sim.bombs) bomb.disabled = !sim.bombs
 }
 let sim = new Flight()
+let record = new FlightRecord()
+let receipt:
+  Promise<Awaited<ReturnType<FlightRecord['save']>> | undefined> | undefined
+function settle() {
+  return (receipt ??= record.save(sim, true).catch(() => undefined))
+}
+let banked = 0
+function bankProgress() {
+  if (sim.cleared) {
+    settle()
+    return
+  }
+  if (sim.leg !== banked || mode === 'paused') {
+    banked = sim.leg
+    record.save(sim).catch(() => console.warn('Could not bank sector'))
+  }
+}
 let mode: 'title' | 'flying' | 'paused' | 'countdown' | 'results' = 'title'
 let countdown = 0
 let contact:
@@ -93,6 +122,24 @@ function applyControls() {
   document.body.classList.toggle('still', still())
 }
 
+function routeInfo() {
+  const selected = difficulty.value === 'Cadet' ? 'Cadet' : 'Standard'
+  readRoute(selected)
+    .then(({ best, medals }) => {
+      if (difficulty.value !== selected) return
+      show(
+        'routeBest',
+        best
+          ? 'Best ' +
+              best.toLocaleString('en-US') +
+              ' · ' +
+              medals.length +
+              '/3'
+          : '',
+      )
+    })
+    .catch(() => show('routeBest', ''))
+}
 readControls()
   .then((value) => {
     if (!value) return
@@ -106,9 +153,13 @@ readControls()
     applyControls()
   })
   .catch(() => console.warn('Using session controls'))
+  .finally(routeInfo)
 motion.addEventListener('change', applyControls)
 element('controls').onclick = () => prefs.showModal()
-difficulty.onchange = saveSettings
+difficulty.onchange = () => {
+  routeInfo()
+  saveSettings()
+}
 prefs.onclose = saveSettings
 function saveSettings() {
   applyControls()
@@ -132,9 +183,19 @@ function pause() {
   sound.stop()
   release()
   mode = 'paused'
+  bankProgress()
   overlay.hidden = false
   element('status').textContent = 'Paused'
-  show('mission', 'Sunlit Atolls · ' + sim.difficulty)
+  show(
+    'mission',
+    (sim.boss ? 'Breakwater' : 'Sunlit Atolls') + ' · ' + sim.difficulty,
+  )
+  show(
+    'tactics',
+    sim.boss
+      ? 'Dodge after the lane turns red. Break a side gun to silence it. Weave through fans and hit the exposed core for double damage.'
+      : 'Protect the white core. Leave locked red lines and skim rounds to charge lightning.',
+  )
   show(
     'rules',
     sim.difficulty === 'Cadet'
@@ -163,40 +224,92 @@ function finish() {
   element('home').hidden = false
   element('brief').hidden = true
   element('results').hidden = false
-  show('status', sim.hull ? 'Beacon reached' : 'Plane down')
-  show('total', sim.score.toLocaleString('en-US'))
+  const fmt = (n: number) => n.toLocaleString('en-US')
+  show('status', sim.cleared ? 'Beacon lit' : 'Plane down')
+  show('total', fmt(sim.score))
   show('best', 'Saving best…')
+  show('goal', '')
+  show('award', '')
+  show('summaryMode', 'Sunlit Atolls · Kestrel · ' + sim.difficulty)
+  const d = sim.dodge
+  show(
+    'dodge',
+    d
+      ? 'Best dodge · ' +
+          d.source +
+          ' at ' +
+          clock(Math.floor(d.tick / 60)) +
+          ' · ' +
+          (d.gap < 0.1 ? '<0.1' : d.gap.toFixed(1)) +
+          ' px'
+      : 'Best dodge · No grazes',
+  )
   show(
     'recap',
     sim.kills +
       ' kills · ' +
       sim.grazes +
-      ' grazes\nBest chain ' +
+      ' grazes · Chain ' +
       sim.bestChain +
-      ' · Peak Lv' +
+      ' · Lv' +
       sim.peakLevel +
-      '\n' +
-      sim.difficulty +
-      ' · ' +
+      ' peak\n' +
       sim.rescued +
-      '/3 pilots rescued\n' +
-      (sim.hull
-        ? 'Hull remaining ' + sim.hull + '/' + sim.maxHull
+      '/3 rescued · ' +
+      (sim.cleared
+        ? 'Hull ' + sim.hull + '/' + sim.maxHull
         : 'Final hit · ' + sim.lastHit),
   )
+  const badges = element('medals').children
+  medals.forEach((m, i) => {
+    badges[i].classList.toggle('earned', sim.medals.includes(m))
+    badges[i].classList.remove('first')
+  })
   show('hint', 'Flight ended')
   const run = sim
-  recordScore(run.score, run.difficulty)
-    .then((best) => {
-      if (run === sim)
-        show('best', 'Personal best · ' + best.toLocaleString('en-US'))
-    })
-    .catch(() => show('best', 'Storage unavailable'))
+  settle().then((result) => {
+    if (run !== sim) return
+    if (!result) {
+      show('best', 'Storage unavailable · Unsaved')
+      return
+    }
+    const { previous, best, first, exp, goal } = result
+    const delta = run.score - previous
+    show(
+      'best',
+      'Personal best ' +
+        fmt(best) +
+        (delta > 0
+          ? previous
+            ? ' · +' + fmt(delta)
+            : ' · New!'
+          : delta < 0
+            ? ' · −' + fmt(-delta)
+            : ' · Tied'),
+    )
+    if (mode === 'title') routeInfo()
+    show(
+      'award',
+      '+' +
+        exp +
+        ' EXP' +
+        (run.medals.length
+          ? ' · +' + fmt(run.medals.length * 2000) + ' medal points'
+          : ''),
+    )
+    show('goal', 'Next unlock · ' + goal)
+    medals.forEach((m, i) =>
+      badges[i].classList.toggle('first', first.includes(m)),
+    )
+  })
 }
 launch.onclick = element('retry').onclick = () => {
   sound.start(+volume.value / 100)
   element('results').hidden = true
   bomb.hidden = trigger.value !== 'button'
+  receipt = undefined
+  record = new FlightRecord()
+  banked = 0
   sim = new Flight(
     difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
     auto.checked,
@@ -214,6 +327,7 @@ element('home').onclick = () => {
   mode = 'title'
   flight.hidden = true
   title.hidden = false
+  routeInfo()
   activateUpdate()
 }
 
@@ -417,7 +531,7 @@ class Sky extends Phaser.Scene {
     this.combat.draw(sim, reduced)
     sound.play(sim)
     sim.cues.length = 0
-    this.sea.draw(tick, reduced)
+    this.sea.draw(tick, reduced, sim.boss?.wreck)
     this.contrails(reduced)
     const bank = reduced ? 0 : clamp((x - this.previousX) * 1.2, -12, 12)
     this.previousX = x
@@ -451,6 +565,7 @@ class Sky extends Phaser.Scene {
           y - 15 + (22 * i - 11) * Math.sin(roll),
         )
     if (sim.done) finish()
+    else bankProgress()
   }
 }
 

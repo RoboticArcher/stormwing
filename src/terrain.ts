@@ -1,5 +1,4 @@
 import type Phaser from 'phaser'
-import { DURATION } from './atolls'
 import { randomStream } from './flight'
 
 type Pen = CanvasRenderingContext2D
@@ -668,7 +667,7 @@ export class Atolls {
     this.scenery.sort((a, b) => a.depth - b.depth)
   }
 
-  draw(tick: number, reduced = false) {
+  draw(tick: number, reduced = false, wreck = 0) {
     const t = reduced ? 0 : tick
     const fade = (start: number) =>
       Math.min(1, Math.max(0, (tick - start + 150) / 300))
@@ -680,11 +679,11 @@ export class Atolls {
       this.rain[i]
         .setAlpha(reduced ? 0 : this.weather[0].alpha)
         .setY(((t * 5) % 540) - i * 540)
-    const arrival = DURATION - tick
-    const y = reduced ? 191 : 191 - arrival * 0.73
-    this.harbour.setVisible(arrival < 430).setY(y)
+    const arrival = Math.max(0, 120 - wreck)
+    const y = reduced ? 191 : 191 - arrival * 2.85
+    this.harbour.setVisible(wreck > 0).setY(y)
     this.beam
-      .setVisible(arrival < 430)
+      .setVisible(wreck >= 105)
       .setY(y - 52)
       .setRotation(reduced ? -0.65 : t * 0.022)
 

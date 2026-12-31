@@ -1,13 +1,14 @@
 // Seconds are local to each leg. Lanes mark formation centres or solo craft.
-// The last minute covers the approach to the beacon in this crossing.
+// The final minute is a target. Breakwater can fight into overtime.
 export const legs = [
   'Pearl Shoals',
   'Squall Pass',
   'Jade Lagoon',
   'Sunset Strait',
-  'Beacon approach',
+  'Breakwater',
 ]
 export const DURATION = legs.length * 3600
+export const BOSS_START = 4 * 3600
 export const RESCUE_TICKS = 42
 export const RING = 40
 export const PETREL_HP = 280
@@ -156,48 +157,6 @@ const script: Order[][] = [
     [51, 'sniper', 75, 285],
     [53, 'v', 180],
     [54, 'trio', 66, 294],
-  ],
-  // Beacon approach
-  [
-    [0, 'supply', 180],
-    [1, 'trio', 74, 286],
-    [2, 'sniper', 180],
-    [4, 'right', 111],
-    [5, 'left', 249],
-    [7, 'v', 180],
-    [8, 'sniper', 64, 296],
-    [10, 'trio', 95, 265],
-    [11, 'v', 160],
-    [13, 'left', 231],
-    [14, 'sniper', 110],
-    [16, 'right', 126],
-    [17, 'v', 255],
-    [18, 'sniper', 274],
-    [20, 'v', 105],
-    [21, 'trio', 64, 296],
-    [23, 'v', 180],
-    [24, 'sniper', 84, 276],
-    [26, 'supply', 245],
-    [27, 'v', 120],
-    [29, 'right', 158],
-    [30, 'sniper', 290],
-    [31, 'left', 240],
-    [33, 'v', 180],
-    [34, 'sniper', 70, 290],
-    [35, 'trio', 115, 245],
-    [37, 'supply', 112],
-    [38, 'v', 266],
-    [40, 'v', 94],
-    [41, 'sniper', 180],
-    [43, 'trio', 74, 286],
-    [44, 'v', 180],
-    [46, 'left', 201],
-    [47, 'sniper', 85],
-    [48, 'v', 263],
-    [50, 'sniper', 65, 295],
-    [51, 'right', 122],
-    [52, 'left', 238],
-    [54, 'v', 180],
   ],
 ]
 export const waves = script.flatMap((orders, leg) =>

@@ -68,7 +68,10 @@
         </div>
         <div class="actions">
           <div class="route">
-            <strong>Sunlit Atolls</strong>
+            <div>
+              <strong>Sunlit Atolls</strong>
+              <div id="routeBest"></div>
+            </div>
             <select id="difficulty" aria-label="Difficulty">
               <option>Standard</option>
               <option>Cadet</option>
@@ -147,7 +150,7 @@
             <h2 id="status">Paused</h2>
             <div id="brief">
               <strong id="mission"></strong>
-              <p>
+              <p id="tactics">
                 Protect the white core. Leave locked red lines and skim rounds
                 to charge lightning.
               </p>
@@ -162,9 +165,16 @@
               <p id="rules"></p>
             </div>
             <div id="results" hidden>
+              <div id="summaryMode"></div>
               <strong id="total"></strong>
               <div id="best"></div>
+              <div id="medals">
+                <span>Clear</span><span>Rescue all</span><span>Untouched</span>
+              </div>
+              <div id="award"></div>
               <p id="recap"></p>
+              <div id="dodge"></div>
+              <div id="goal"></div>
               <button class="gold" id="retry">Retry</button>
             </div>
             <button id="home">Return to title</button>

@@ -1,3 +1,4 @@
+import { FlagshipView } from './flagship'
 import { RING, RESCUE_TICKS, PETREL_HP } from './atolls'
 import Phaser from 'phaser'
 import type { Flight, Cue } from './flight'
@@ -273,6 +274,7 @@ function artwork(scene: Phaser.Scene) {
 }
 
 export class CombatView {
+  private flagship: FlagshipView
   private exhaust: Phaser.GameObjects.Image[]
   private raft: Phaser.GameObjects.Image
   private lines: Phaser.GameObjects.Graphics
@@ -287,6 +289,7 @@ export class CombatView {
   private active?: Flight
   constructor(scene: Phaser.Scene) {
     artwork(scene)
+    this.flagship = new FlagshipView(scene)
     this.raft = scene.add
       .image(0, 0, 'raft')
       .setDepth(1.5)
@@ -314,6 +317,7 @@ export class CombatView {
   }
 
   draw(f: Flight, reduced: boolean) {
+    this.flagship.draw(f.boss, reduced)
     if (this.active !== f) {
       this.active = f
       this.sparks.length = 0

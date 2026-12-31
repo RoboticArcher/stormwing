@@ -1,5 +1,6 @@
+import { ARMOR, Breakwater, ENTRY, LOCK, type Turret } from './breakwater'
 import {
-  DURATION,
+  BOSS_START,
   isBreak,
   PETREL_HP,
   RESCUE_TICKS,
@@ -55,6 +56,9 @@ type EventName =
   | 'supply'
   | 'block'
   | 'alert'
+  | 'flagship'
+  | 'rupture'
+  | 'beacon'
 export type Cue = Point & { name: EventName; tick: number }
 const projectile = () => ({
   x: 0,
@@ -64,8 +68,12 @@ const projectile = () => ({
   r: 0,
   active: false,
   near: false,
+  closest: Infinity,
+  closestTick: 0,
+  flagship: false,
   grazed: false,
   pierce: false,
+  armor: 1,
   hits: new Set<number>(),
   sniper: false,
   midboss: false,
@@ -76,6 +84,15 @@ function sweep(x: number, y: number, dx: number, dy: number) {
   return (x + t * dx) ** 2 + (y + t * dy) ** 2
 }
 
+const hull = [
+  [0, 5, 39],
+  [-43, 0, 23],
+  [43, 0, 23],
+  [-86, 4, 30],
+  [86, 4, 30],
+  [-123, -5, 16],
+  [123, -5, 16],
+]
 export class Flight {
   x = 180
   y = 380
@@ -104,6 +121,20 @@ export class Flight {
   kills = 0
   peakLevel = 1
   lastHit = ''
+  boss?: Breakwater
+  dodge?: { gap: number; tick: number; source: string }
+  get cleared() {
+    return this.boss?.hp === 0
+  }
+  get medals() {
+    return this.cleared
+      ? [
+          'Clear',
+          ...(this.rescued === 3 ? ['Rescue'] : []),
+          ...(this.hull === this.maxHull ? ['Untouched'] : []),
+        ]
+      : []
+  }
   lastShot = -10
   private wave = 0
   private serial = 0
@@ -140,7 +171,7 @@ export class Flight {
     return Math.min(5, 1 + Math.floor(this.chain / 10))
   }
   get done() {
-    return this.tick >= DURATION || this.hull === 0
+    return (this.boss?.wreck ?? 0) >= 155 || this.hull === 0
   }
   private cue(name: EventName, at: Point = this) {
     this.cues.push({ name, x: at.x, y: at.y, tick: this.tick })
@@ -163,13 +194,115 @@ export class Flight {
   }
 
   thunderclap() {
-    if (this.done || !this.bombs) return
+    if (this.done || this.cleared || !this.bombs) return
     this.bombs--
     this.cue('bomb')
     this.immunity = Math.max(this.immunity, 72)
     for (const b of this.hostile) b.active = false
+    if (this.boss?.ready) {
+      for (const gun of this.boss.guns)
+        if (this.boss.ready && gun.hp > 0) this.strike(this.boss, 12, gun)
+      if (this.boss.ready) this.strike(this.boss, 12)
+    }
     for (const e of this.enemies)
       if (e.y >= 0 && e.y <= 480 && e.hp > 0) this.damage(e, 12)
+  }
+
+  private strike(b: Breakwater, amount: number, gun?: Turret) {
+    this.chainTime = 150
+    if (gun) {
+      gun.flash = 3
+      gun.hp = Math.max(0, gun.hp - amount)
+      if (!gun.hp) {
+        gun.warning = 0
+        this.cue('kill', gun)
+        this.announce(gun.x < 180 ? 'Left gun down' : 'Right gun down')
+        this.chips.push({ x: gun.x, y: gun.y, vx: 0, age: 0, recovery: false })
+      }
+    } else b.flash = 3
+    b.hp = Math.max(0, b.hp - amount)
+    if (!b.hp) {
+      for (const bullet of this.hostile) bullet.active = false
+      for (const shot of this.shots) shot.active = false
+      for (const g of b.guns) g.warning = 0
+      this.score += 5000 * this.multiplier + 2000 * this.medals.length
+      this.kills++
+      this.bestChain = Math.max(++this.chain, this.bestChain)
+      this.cue('rupture', b)
+      this.announce('Breakwater down')
+    } else if (!b.exposed && b.hp <= ARMOR / 2) {
+      b.exposed = true
+      b.phaseTick = 0
+      this.announce('Fire at the core')
+      this.cue('rupture', b)
+      for (const dx of [-32, 32]) this.cue('kill', { x: b.x + dx, y: b.y })
+    }
+  }
+
+  private flagship() {
+    if (this.tick === BOSS_START) {
+      this.boss = new Breakwater()
+      this.cue('flagship')
+      this.announce('Breakwater')
+    }
+    const b = this.boss
+    if (!b) return
+    const oldY = b.y
+    b.move()
+    if (!b.ready) return
+    if (b.age === 121) this.announce('Break a side gun')
+    // Hull and outboard nacelles use separate swept circles.
+    for (const [dx, dy, r] of hull) {
+      if (
+        !this.immunity &&
+        sweep(
+          b.x + dx - this.lastX,
+          oldY + dy - this.lastY,
+          this.lastX - this.x,
+          b.y - oldY + this.lastY - this.y,
+        ) <=
+          (CORE + r) ** 2
+      )
+        this.hit('Breakwater collision')
+    }
+    if (!this.hull || !b.ready) return
+    const time = b.age - ENTRY
+    for (const [i, g] of b.guns.entries()) {
+      if (!g.hp) continue
+      const age = (time + 120 * i) % 240
+      g.warning = age < 108 ? age + 1 : 0
+      if (age <= 24) b.track(g, this.x, this.y)
+      if (age === 24) this.cue('lock', g)
+      const fire = age - 24 - LOCK
+      if (fire >= 0 && fire <= 30 && fire % 5 === 0) {
+        if (!fire) this.cue('snipe', g)
+        this.shoot(g, 0, true, true)
+      }
+    }
+    if (!b.exposed) return
+    const beat = ++b.phaseTick % 105
+    b.fan = beat >= 65 ? beat - 64 : 0
+    if (!beat) {
+      const muzzle = { x: b.x, y: b.y + 42, angle: Math.PI / 2 }
+      const count = b.phaseTick % 210 ? 4 : 3.5
+      for (let i = -count; i <= count; i++)
+        this.shoot(muzzle, i * 0.25, false, true)
+      this.cue('alert', muzzle)
+    }
+  }
+
+  private impact(b: Breakwater, s: ReturnType<typeof projectile>) {
+    const touches = (x: number, y: number, r: number) =>
+      sweep(s.x - x, s.y - y, s.vx, s.vy) <= (r + s.r) ** 2
+    const damage = (s.pierce ? 2 : 1) * s.armor
+    const gun = b.guns.find((g) => g.hp > 0 && touches(g.x, g.y - 5, 26))
+    if (gun) this.strike(b, damage, gun)
+    else if (touches(b.x, b.y + 10, 34))
+      this.strike(b, b.exposed ? damage * 2 : damage)
+    else if (hull.some(([dx, dy, r]) => touches(b.x + dx, b.y + dy, r)))
+      this.strike(b, damage * 0.5)
+    else return
+    s.active = false
   }
 
   private energize(amount: number) {
@@ -324,6 +457,8 @@ export class Flight {
       s.vy = -8
       s.r = 1.6 + level * 0.34
       s.pierce = !!this.burst
+      // Spread pellets share penetration against the flagship’s thick plating.
+      s.armor = 1 - (level - 1) / 8
       s.hits.clear()
     }
   }
@@ -378,7 +513,12 @@ export class Flight {
     }
   }
 
-  private shoot(e: Enemy, offset: number, aimed = e.sniper) {
+  private shoot(
+    e: Point & { angle: number; sniper?: boolean; midboss?: boolean },
+    offset: number,
+    aimed = !!e.sniper,
+    flagship = false,
+  ) {
     if (e.x < 0 || e.x > 360 || e.y < 0 || e.y > 480) return
     const b = this.hostile.find((b) => !b.active)!
     b.active = true
@@ -386,11 +526,13 @@ export class Flight {
     b.y = e.y
     b.r = aimed ? 5 : 4
     b.sniper = aimed
-    b.midboss = e.midboss
+    b.midboss = !!e.midboss
+    b.flagship = flagship
+    b.closest = Infinity
     b.grazed = false
     b.near = false
     const speed =
-      (aimed ? 6.6 : e.midboss ? 2.45 : 2.1) *
+      (aimed ? 6.6 : e.midboss || flagship ? 2.45 : 2.1) *
       (this.difficulty === 'Cadet' ? 0.75 : 1)
     b.vx = Math.cos(e.angle + offset) * speed
     b.vy = Math.sin(e.angle + offset) * speed
@@ -499,6 +641,7 @@ export class Flight {
           s.hits.add(e.id)
         }
       }
+      if (s.active && this.boss?.ready) this.impact(this.boss, s)
       s.x += s.vx
       s.y += s.vy
       if (s.y < -10 || s.x < -10 || s.x > 370) s.active = false
@@ -517,16 +660,23 @@ export class Flight {
       b.x += b.vx
       b.y += b.vy
       const contact = CORE + b.r
+      const source = b.flagship
+        ? b.sniper
+          ? 'Turret lane'
+          : 'Core fan'
+        : b.midboss
+          ? 'Petrel volley'
+          : b.sniper
+            ? 'Sniper volley'
+            : 'Scout round'
       if (!this.immunity && d <= contact ** 2) {
         b.active = false
-        this.hit(
-          b.midboss
-            ? 'Petrel volley'
-            : b.sniper
-              ? 'Sniper volley'
-              : 'Scout round',
-        )
+        this.hit(source)
       } else if (!this.immunity && !b.grazed && d <= (contact + 10) ** 2) {
+        if (!b.near || d < b.closest) {
+          b.closest = d
+          b.closestTick = this.tick
+        }
         b.near = true
       }
       if (
@@ -535,6 +685,9 @@ export class Flight {
       ) {
         b.near = false
         if (!this.immunity) {
+          const gap = Math.sqrt(b.closest) - contact
+          if (!this.dodge || this.dodge.gap > gap)
+            this.dodge = { gap, tick: b.closestTick, source }
           this.grazes++
           this.score += 25
           this.energize(4)
@@ -548,16 +701,38 @@ export class Flight {
   }
 
   private step() {
+    if (this.boss && this.cleared) {
+      const b = this.boss
+      const t = ++b.wreck
+      // Four frames of hit stop, then detonate from the tips inwards.
+      if (t <= 4) return
+      if (t <= 77 && (t - 5) % 6 === 0) {
+        const i = (t - 5) / 6
+        this.cue('kill', {
+          x: b.x + (i % 2 ? 1 : -1) * (120 - i * 10),
+          y: b.y + Math.sin(i * 8) * 20,
+        })
+      }
+      if (t === 105) {
+        this.announce('Beacon lit')
+        this.cue('beacon')
+      }
+      this.tick++
+      return
+    }
     if (this.immunity) this.immunity--
     if (this.burst) this.burst--
     const intermission =
-      isBreak(this.tick) && !this.enemies.some((e) => e.hp > 0)
+      (isBreak(this.tick) || (this.tick >= BOSS_START && !this.boss?.ready)) &&
+      !this.enemies.some((e) => e.hp > 0)
     if (!intermission && this.chainTime && --this.chainTime === 0)
       this.chain = 0
     this.fleet()
+    this.flagship()
     if (this.hull) this.incoming()
-    if (this.hull) {
+    if (this.hull && !this.cleared) {
       this.friendlyFire()
+      if (this.cleared) return
       this.fire()
       if (this.rapid) this.rapid--
       this.pickups()

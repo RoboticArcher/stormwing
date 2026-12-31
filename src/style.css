@@ -696,3 +696,127 @@ meter::-webkit-meter-bar {
     margin: 5px 0;
   }
 }
+
+#field {
+  container-type: size;
+}
+#overlay:has(#results:not([hidden])) {
+  background: linear-gradient(#062039fa, #103b55ef 46%, #041a31fa);
+}
+#results {
+  width: 95%;
+  font-size: clamp(12px, 3.25cqh, 16px);
+  line-height: 1.22;
+}
+#summaryMode {
+  color: #a1d2df;
+  text-transform: uppercase;
+  font-size: 0.9em;
+  letter-spacing: 0.1em;
+}
+#total {
+  font-size: 9cqh;
+  line-height: 1.04;
+}
+#medals {
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+  margin: 2cqh auto 1cqh;
+}
+#medals span {
+  color: #98b7c6;
+  font: 900 1.04em 'Barlow Condensed';
+  text-transform: uppercase;
+  width: 26%;
+  letter-spacing: 0.04em;
+}
+#medals span:before {
+  display: grid;
+  place-items: center;
+  content: '★';
+  width: 8cqh;
+  height: 8cqh;
+  border-radius: 50%;
+  margin: 0 auto 0.7cqh;
+  border: 2px solid #7796a6;
+  box-shadow:
+    0 3px #051b30,
+    inset 0 0 0 3px #103046;
+  background: #20425e;
+  font: bold 5cqh Arial;
+}
+#medals span:nth-child(2):before {
+  content: '✚';
+}
+#medals span:nth-child(3):before {
+  content: '◆';
+}
+#medals .earned {
+  color: #ffdc77;
+}
+#medals .earned:before {
+  background: linear-gradient(
+    135deg,
+    #ffc030,
+    #fff4a3 43%,
+    #ffc440 44%,
+    #ed861a
+  );
+  color: #884325;
+  border-color: #ffcf5b;
+  box-shadow:
+    0 3px #a75123,
+    inset 0 0 0 2px #d17a22;
+}
+#medals .first:before {
+  box-shadow:
+    0 3px #a75123,
+    inset 0 0 0 2px #d17a22,
+    0 0 16px #ffc84890;
+}
+#award {
+  color: #8bffd1;
+}
+#recap {
+  font-size: 1em;
+  line-height: 1.35;
+  margin: 1.4cqh auto 0.6cqh;
+}
+#goal {
+  margin: 1.6cqh auto;
+  color: #ffdc79;
+  padding: 1.1cqh 0;
+  background: linear-gradient(90deg, transparent, #061c35 22% 78%, transparent);
+  border-block: 1px solid #9bcfff35;
+}
+#retry {
+  width: 76%;
+  margin: 0 0 10px;
+  min-height: max(44px, 10cqh);
+}
+#overlay:has(#results:not([hidden])) #status {
+  font-size: 6.5cqh;
+}
+@container (height < 370px) {
+  #results {
+    font-size: clamp(10px, 3.25cqh, 12px);
+  }
+  #medals {
+    margin-top: 1cqh;
+  }
+  #goal {
+    margin: 1cqh auto;
+  }
+  #home {
+    min-height: 40px;
+  }
+}
+#routeBest:not(:empty) {
+  font-size: 12px;
+  text-align: left;
+  color: #ffdb78;
+}
+#routeBest:not(:empty):after {
+  content: ' ★';
+}

@@ -1,0 +1,305 @@
+import type Phaser from 'phaser'
+import { ARMOR, GUN_HP, type Breakwater } from './breakwater'
+
+type Paint = string | CanvasGradient
+// Stamped steel ribs, ochre hazard bands and ceramic red armour. Separate
+// textures let the barrels track and the two halves of the casing detach.
+function paintFleet(scene: Phaser.Scene) {
+  const ink = '#11152e'
+  function plate(
+    name: string,
+    w: number,
+    h: number,
+    paint: (c: CanvasRenderingContext2D) => void,
+  ) {
+    const atlas = scene.textures.createCanvas(name, w * 2, h * 2)!
+    const c = atlas.context
+    c.scale(2, 2)
+    c.translate(w / 2, h / 2)
+    c.lineJoin = 'round'
+    paint(c)
+    atlas.refresh()
+  }
+  function tools(c: CanvasRenderingContext2D) {
+    function fill(p: Path2D, color: Paint, width: number) {
+      c.fillStyle = color
+      c.fill(p)
+      if (width) {
+        c.lineWidth = width
+        c.strokeStyle = ink
+        c.stroke(p)
+      }
+    }
+    const panel = (d: string, color: Paint, width = 1.5) =>
+      fill(new Path2D(d), color, width)
+    function disc(x: number, y: number, r: number, color: Paint, width = 0) {
+      const p = new Path2D()
+      p.arc(x, y, r, 0, Math.PI * 2)
+      fill(p, color, width)
+    }
+    function wash(dx: number, dy: number, ...palette: string[]) {
+      const g = c.createLinearGradient(-dx, -dy, dx, dy)
+      palette.forEach((color, i) =>
+        g.addColorStop(i / (palette.length - 1), color),
+      )
+      return g
+    }
+    const steel = (x: number) =>
+      wash(
+        x,
+        0,
+        '#222641',
+        '#7d7896',
+        '#eee1c7',
+        '#9791a8',
+        '#676485',
+        '#363659',
+        '#171932',
+      )
+    const scarlet = wash(
+      0,
+      30,
+      '#522346',
+      '#a72141',
+      '#df3c36',
+      '#ff7451',
+      '#ffd17d',
+    )
+    function radial(n: number, r: number, w: number, h: number, color: string) {
+      c.save()
+      c.fillStyle = color
+      for (let i = 0; i < n; i++) {
+        c.fillRect(-w / 2, r, w, h)
+        c.rotate((2 * Math.PI) / n)
+      }
+      c.restore()
+    }
+    return { disc, panel, steel, scarlet, radial }
+  }
+  plate('dreadnought', 320, 164, (c) => {
+    const { disc, panel, steel, scarlet, radial } = tools(c)
+    for (const side of [-1, 1]) {
+      c.save()
+      c.scale(side, 1)
+      panel(
+        'M0 -42L44 -60L56 -56L50 -31L116 -25L145 -47L154 -38L146 6L127 19L55 28L0 50Z',
+        '#343553',
+        3,
+      )
+      panel(
+        'M25 -23L48 -55L43 -25L122 -14L146 -38L141 1L111 10L54 23L23 15Z',
+        scarlet,
+      )
+      panel(
+        'M118 -12L145 -33L141 -25L119 -7ZM43 -23L75 -19L65 -15Z',
+        '#ffa260',
+        0,
+      )
+      panel('M123 -6L143 -19L139 -6L122 2Z', '#591f3c')
+      panel(
+        'M124 -7L131 -12L128 -1L122 3ZM134 -14L138 -17L135 -5L131 -3Z',
+        '#ffc249',
+        0,
+      )
+      panel('M115 12L139 4L132 11L115 17ZM36 18L63 11L61 20L38 25Z', '#b1a1af')
+      for (let i = 0; i < 5; i++) {
+        panel('M40 -4l20 -3v4l-20 3Z', ink, 0)
+        c.translate(0, 4)
+      }
+      c.translate(0, -20)
+      for (let i = 0; i < 4; i++) disc(48 + 5 * i, -14, 1.3, '#ffe6ad')
+      c.translate(86, 0)
+      panel(
+        'M-23 -34L-15 -54H15L23 -34L30 13L23 32L9 43H-9L-23 32L-30 13Z',
+        steel(29),
+        3,
+      )
+      panel('M-17 -34L-12 -49H12L17 -34L12 -16H-12Z', '#28233c', 2)
+      for (let i = -2; i <= 2; i++) {
+        c.fillStyle = '#ff8551'
+        c.fillRect(5 * i - 1.5, -43, 3, 19)
+        c.fillStyle = '#ffd58b'
+        c.fillRect(5 * i - 1.5, -43, 3, 6)
+      }
+      panel('M-22 -22L0 -14L22 -22L25 -8L0 7L-25 -8Z', scarlet)
+      panel('M-20 -16L0 -9L20 -16L21 -13L0 -4L-21 -13Z', '#ffda8a', 0)
+      c.translate(0, 15)
+      disc(0, 0, 27, ink)
+      disc(0, 0, 24, '#656684')
+      disc(0, 0, 20, '#241828')
+      radial(14, 21, 2, 2, '#e7d3af')
+      radial(9, 5, 3, 11, '#643444')
+      c.restore()
+    }
+    panel(
+      'M0 -70L14 -58L20 -38L34 -29L45 5L32 40L0 61L-32 40L-45 5L-34 -29L-20 -38L-14 -58Z',
+      steel(46),
+      3,
+    )
+    panel('M-18 -36L0 -62L18 -36L0 -42Z', scarlet)
+    panel('M-23 -29L0 -37L23 -29L18 -21H-18Z', ink)
+    for (let i = -3; i <= 3; i++) {
+      c.fillStyle = '#ffb35d'
+      c.fillRect(5 * i - 1.8, -32 + Math.abs(i) * 1.6, 3.6, 5)
+    }
+    c.translate(0, 10)
+    disc(0, 0, 38, steel(39), 2)
+    disc(0, 0, 33, ink)
+    radial(24, 34, 2, 2, '#ffe8bb')
+    radial(16, 20, 4, 11, '#d15e39')
+    const heart = c.createRadialGradient(-3, -4, 1, 0, 0, 25)
+    ;['#fffee4', '#fff679', '#ff6b18', '#f22c46', '#53133c'].forEach((v, i) =>
+      heart.addColorStop(i / 4, v),
+    )
+    disc(0, 0, 25, heart, 2)
+    panel('M0 -16L13 0L0 16L-13 0Z', '#fff7af', 2)
+    panel('M0 -9L6 0L0 9L-6 0Z', '#ff572e', 0)
+  })
+  plate('carapace', 84, 94, (c) => {
+    const { panel, scarlet, disc } = tools(c)
+    panel('M0 -35L25 -27L38 2L24 29L0 41Z', scarlet, 2)
+    panel('M0 -29L20 -22L26 -11L0 -20ZM0 27L23 15L19 23L0 34Z', '#ffcb74', 0)
+    panel('M0 -13L31 -3L23 9L0 20Z', ink)
+    panel('M0 -7L23 -2L0 6Z', '#ff3841', 0)
+    panel('M0 -6L16 -2L0 0Z', '#fff6a3', 0)
+    for (const y of [-14, 13]) disc(27, y, 1.6, '#ffe8b5', 0.8)
+  })
+  plate('battery', 90, 90, (c) => {
+    const { disc, panel, steel, scarlet, radial } = tools(c)
+    panel('M-9 8H9V33L6 41H-6L-9 33Z', steel(9), 2)
+    panel('M-9 27H9V33H-9Z', '#ff8b43')
+    disc(0, 0, 20, steel(20), 2)
+    disc(0, 0, 15, scarlet, 2)
+    radial(12, 16, 2, 2, '#fff9ca')
+    panel('M-12 -4L0 -10L12 -4L6 9H-6Z', ink)
+    panel('M-8 -3L0 -6L8 -3L0 4Z', '#ffce5a', 0)
+  })
+}
+
+export class FlagshipView {
+  private ship: Phaser.GameObjects.Image
+  private shadow: Phaser.GameObjects.Image
+  private plates: Phaser.GameObjects.Image[]
+  private guns: Phaser.GameObjects.Image[]
+  private ink: Phaser.GameObjects.Graphics
+  private smoke: Phaser.GameObjects.Image[]
+  constructor(scene: Phaser.Scene) {
+    paintFleet(scene)
+    const sprite = (name: string, z: number) =>
+      scene.add.image(0, 0, name).setDepth(z).setScale(0.5).setVisible(false)
+    this.shadow = sprite('dreadnought', 0).setTintFill(0x071636).setAlpha(0.42)
+    this.ship = sprite('dreadnought', 3)
+    this.plates = [
+      sprite('carapace', 3.1).setFlipX(true),
+      sprite('carapace', 3.1),
+    ]
+    this.guns = [sprite('battery', 3.2), sprite('battery', 3.2)]
+    this.smoke = Array.from({ length: 8 }, () => sprite('smoke', 3.3))
+    this.ink = scene.add.graphics().setDepth(3.4)
+  }
+  draw(b: Breakwater | undefined, reduced: boolean) {
+    const g = this.ink.clear()
+    if (!b || b.wreck > 82) {
+      if (this.ship.visible)
+        for (const s of [
+          this.ship,
+          this.shadow,
+          ...this.plates,
+          ...this.guns,
+          ...this.smoke,
+        ])
+          s.setVisible(false)
+      return
+    }
+    const { x, y, age, wreck } = b
+    const fade = Math.min(1, (83 - wreck) / 26)
+    this.ship.setVisible(true).setPosition(x, y).setAlpha(fade)
+    this.shadow
+      .setVisible(true)
+      .setPosition(x + 9, y + 18)
+      .setAlpha(0.42 * fade)
+    const t = !b.exposed ? 0 : reduced ? 1 : Math.min(1, b.phaseTick / 32)
+    this.plates.forEach((p, i) => {
+      const sign = i * 2 - 1
+      p.setVisible(t < 1)
+        .setAlpha((1 - t) * fade)
+        .setPosition(x + sign * t * 72, y + 10 + t * t * 96)
+        .setRotation(-sign * t * 2)
+    })
+    if (!wreck && b.exposed) {
+      const a = reduced ? 0 : age * 0.038
+      for (let i = 0; i < 4; i++)
+        g.lineStyle(3, 0xffdf85)
+          .beginPath()
+          .arc(x, y + 10, 29, a + i * 1.57, a + i * 1.57 + 0.92)
+          .strokePath()
+      if (b.fan)
+        g.lineStyle(2, 0xfff39d).strokeCircle(x, y + 10, 37 - b.fan * 0.45)
+    }
+    if (b.flash && !reduced && !wreck)
+      g.lineStyle(2, 0xffea95, b.flash * 0.25).strokeCircle(x, y + 10, 37)
+    const bar = (cx: number, cy: number, w: number, ratio: number) => {
+      g.fillStyle(0x0c1229).fillRoundedRect(cx - w / 2 - 2, cy - 2, w + 4, 9, 3)
+      g.fillStyle(0x512940).fillRect(cx - w / 2, cy, w, 5)
+      g.fillStyle(0xff6749).fillRect(cx - w / 2, cy, w * ratio, 5)
+      g.fillStyle(0xffcd81).fillRect(cx - w / 2, cy, w * ratio, 2)
+    }
+    if (!wreck) {
+      bar(x, y - 83, 198, b.hp / ARMOR)
+      g.fillStyle(0xfff6ca).fillRect(x - 1, y - 84, 2, 7)
+    }
+    for (const [i, gun] of b.guns.entries()) {
+      const { x, y, angle, hp, warning } = gun
+      const dx = Math.cos(angle),
+        dy = Math.sin(angle)
+      this.guns[i]
+        .setVisible(hp > 0)
+        .setPosition(x, y)
+        .setRotation(angle - Math.PI / 2)
+        .setAlpha(fade)
+      for (let j = 0; j < 4; j++) {
+        const p = this.smoke[i * 4 + j]
+        const u = ((age + 10 * j) % 40) / 40
+        p.setVisible(!hp && !reduced)
+          .setScale(0.16 + 0.4 * u)
+          .setPosition(x + Math.sin(u * 6) * 9, y - u * 88)
+          .setAlpha(0.87 * (1 - u) * fade)
+      }
+      if (wreck) continue
+      if (!hp) {
+        g.lineStyle(2, 0xff722b)
+          .lineBetween(x - 10, y + 3, x + 6, y - 9)
+          .lineBetween(x + 1, y - 4, x + 7, y + 7)
+        continue
+      }
+      bar(x, y - 44, 42, hp / GUN_HP)
+      if (gun.flash && !reduced) g.lineStyle(2, 0xffefaa).strokeCircle(x, y, 21)
+      if (warning) {
+        const locked = warning >= 25
+        g.lineStyle(locked ? 14 : 5, 0x591536, 0.36).lineBetween(
+          x + 40 * dx,
+          y + 40 * dy,
+          x + 600 * dx,
+          y + 600 * dy,
+        )
+        for (let j = 42; j < 600; j += 16)
+          g.lineStyle(locked ? 3 : 2, locked ? 0xff5456 : 0xffe38f).lineBetween(
+            x + j * dx,
+            y + j * dy,
+            x + (j + 10) * dx,
+            y + (j + 10) * dy,
+          )
+        g.lineStyle(2, 0xffde70)
+          .beginPath()
+          .arc(
+            x,
+            y,
+            23,
+            -Math.PI / 2,
+            Math.min(1, warning / 79) * Math.PI * 2 - Math.PI / 2,
+          )
+          .strokePath()
+      }
+    }
+  }
+}

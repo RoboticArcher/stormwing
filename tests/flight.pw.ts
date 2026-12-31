@@ -156,3 +156,44 @@ test('Cadet settings survive reload and launch the five-minute crossing', async 
   await expect(page.locator('#mission')).toContainText('Cadet')
   await expect(page.locator('#rules')).toContainText('Auto bombs off')
 })
+
+test('keeps prior Atolls records per mode and shows the next goal on landing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/')
+  await expect(page.locator('#launch')).toBeEnabled()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('stormwing')
+        open.onsuccess = () => {
+          const tx = open.result.transaction('snapshots', 'readwrite')
+          tx.objectStore('snapshots').put(
+            765432,
+            'sunlit-atolls:kestrel:Standard:v1',
+          )
+          tx.oncomplete = () => {
+            open.result.close()
+            resolve()
+          }
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await expect(page.locator('#routeBest')).toContainText('765,432')
+  await page.locator('#difficulty').selectOption('Cadet')
+  await expect(page.locator('#routeBest')).toBeEmpty()
+  await page.locator('#difficulty').selectOption('Standard')
+  await page.locator('#launch').tap()
+  await expect(page.locator('#results')).toBeVisible({ timeout: 35000 })
+  await expect(page.locator('#best')).toContainText('765,432 · −')
+  await expect(page.locator('#dodge')).toContainText('Best dodge')
+  await expect(page.locator('#goal')).toContainText('Next unlock')
+  await expect(page.locator('#medals .earned')).toHaveCount(0)
+  await expect(page.locator('#home')).toBeInViewport({ ratio: 0.99 })
+  await page.locator('#home').tap()
+  await page.reload()
+  await expect(page.locator('#routeBest')).toContainText('765,432')
+})

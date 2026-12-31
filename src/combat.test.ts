@@ -145,7 +145,7 @@ it('ends immediately on hull loss', () => {
 it('replays the same five minutes of pad inputs twice, including the Petrel kill', () => {
   // Capture a scripted trace once. Playback has no access to enemy positions.
   const trace = Array.from({ length: 18000 }, (_, t) => ({
-    dx: 110 * (Math.sin((t + 1) / 38) - Math.sin(t / 38)),
+    dx: (t < 14400 ? 110 : 100) * (Math.sin((t + 1) / 38) - Math.sin(t / 38)),
     bomb: t === 6300 || t === 6710,
   }))
   const replay = () => {
@@ -157,7 +157,7 @@ it('replays the same five minutes of pad inputs twice, including the Petrel kill
       if (bomb) f.thunderclap()
       step(f)
       if (f.notice === 'Petrel down') petrel = true
-      if (f.tick % 3600 === 0)
+      if (f.tick % 3600 === 0 && !f.done)
         splits.push([
           f.score,
           f.hull,
@@ -169,7 +169,9 @@ it('replays the same five minutes of pad inputs twice, including the Petrel kill
     }
     step(f, 10)
     expect(f.done).toBe(true)
-    expect(f.tick).toBe(18000)
+    expect(f.cleared).toBe(true)
+    expect(f.tick).toBeGreaterThan(17000)
+    splits.push([f.score, f.tick, f.grazes])
     expect(f.hull).toBeGreaterThan(0)
     expect(f.rescued).toBeGreaterThan(0)
     expect(petrel).toBe(true)
@@ -209,7 +211,7 @@ it('requires 42 consecutive ticks in each of three moving rescue rings', () => {
   const f = new Flight()
   f.immunity = DURATION
   let count = 0
-  while (!f.done) {
+  while (f.tick < 14400) {
     step(f)
     const pilot = f.pilot
     if (!pilot || pilot.y !== 200) continue
