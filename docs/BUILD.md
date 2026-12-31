@@ -85,3 +85,22 @@
 - Previous v3 clears count for beacons, Practice and Ace eligibility. Other trophies track flights from this update onward. **Controls** has separate music and effects levels, high-contrast shaped rounds and reduced motion. Percussion joins at chain ×3 and brass enters at boss reveal. Steering, POW progression and the four-group HUD are unchanged.
 - Production build and 56 Vitest cases passed. Scripted invulnerable flights cleared all twelve routes with drafts. Separate tests defeated each flagship with every stock Lv1 plane without drafts or workshop parts. Tests also covered beam timing, Practice isolation, v3 saves, trophies and synchronized music layers.
 - Six targeted Chromium smoke checks passed at 390 × 844 and 844 × 390, covering re-grips, map navigation, save import, both Crown phases, Practice and Ace. Physical iPhone 12 Safari, installed PWA play, sustained frame rate, touch latency, on-device audio balance and human difficulty remain unverified.
+
+## Step 10 · Daily edition · 2026-12-31
+
+- Tap **Daily** beside Hangar. Use the arrows or calendar to replay a past UTC date. The date and rules version set the route, loaner, waves and cards. Every attempt starts on Standard with the stock Lv1 gun and no workshop part. Midnight leaves the current flight, checkpoint and **Retry** on the original date.
+- **Daily records** shows the highest score and the fastest time to each milestone across attempts. The clock counts flight time through Petrel’s defeat, half boss health and the final hit. Menus and the victory animation add no time. Standard medals, unlocks and earnings count as usual. Daily scores stay separate from campaign bests and travel with the v3 export.
+- Updated Home Screen details and offline help. A waiting update can take over at the title after saves finish and dialogs close. Reduced work on paused screens, lower-resolution mist and light layers, and early rejection of distant shots keep the full threat count and steering intact.
+- Compared all four planes against all twelve bosses at Lv1, Lv3 with rank II rockets and Lv5 using scripted aim and immunity. Adjusted armor damage and removed duplicate Atlas splash against bosses. The Lv3 Weather Crown times narrowed from 36–68 to 48–63 seconds. Recheck with `STORMWING_BALANCE=1 npm test -- src/balance.test.ts --silent=false`.
+- The compressed build totals about 482 KB against a 5 MB budget. In Node, 54,000 synthetic steps with 350 hostile rounds, 150 friendly shots and 40 enemies took about 0.025 ms per step at the 95th percentile, down from 0.076 ms. Repeat with `STORMWING_SOAK=1 npm test -- src/pressure.test.ts --silent=false`. This measures simulation only.
+- A cold Chromium launch at simulated 10 Mbps with 40 ms latency enabled Launch in 1.7 seconds and reached two animation frames after tapping by 3.5 seconds. Playwright WebKit opened the archive, launched Atlas and paused in both orientations at simulated 3× pixel density with a 720 × 960 canvas.
+- The production build and all 64 Vitest cases passed. All 20 Chromium smoke cases passed across two runs at 390 × 844 and 844 × 390. The first run exposed an immediate-reload race after leaving a restored flight. The title now waits for the exit save. Rechecked recovery, daily rollover, offline retry, steering, results, Practice and update activation.
+- Physical iPhone 12 Safari and Home Screen installation, save transfer between them, human difficulty, and a sustained 15-minute session remain unverified. Device targets are 60 fps, a 95th-percentile frame interval of 20 ms or less, and at most 50 ms from touch to motion.
+
+## For Trey
+
+Tap **Launch** to keep flying the campaign, or **Daily** to borrow today’s plane. Everyone gets the same route and starting gear. Drag on the pad as usual. Two gold POW chips raise your gun one level, up to Lv5. If you take a hit, grab the chip that flies loose to recover the lost level.
+
+Try as often as you like. Missed a day? Pick it on the calendar. Your best score and quickest times stay on this device, and you keep what you earned in completed sectors. There’s no streak to lose.
+
+To play offline, use **Share → Add to Home Screen** in Safari and open the game once online. Check **Hangar → Saves** for offline readiness. Export there before switching between Safari and the installed game, then import the file in the other copy.

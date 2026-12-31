@@ -1801,3 +1801,202 @@ img.gilded,
     grid-column: span 2;
   }
 }
+
+/* The daily airmail ticket */
+.actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tools {
+  max-width: calc(100vw - 16px);
+}
+@media (max-width: 350px) {
+  .tools button {
+    font-size: 13px;
+    padding: 0 7px;
+  }
+}
+#daily,
+#controls {
+  border-radius: 9px;
+  background: #092840d9;
+  border: 1px solid #9cdbea85;
+  color: #abf4ff;
+  gap: 5px;
+}
+#controls {
+  width: 44px;
+  justify-content: center;
+  color: #fff9dc;
+}
+#dispatch,
+#dispatch * {
+  touch-action: pan-y;
+}
+#dispatch {
+  --aqua: #8befff;
+  width: min(92vw, 370px);
+  max-height: calc(
+    96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding: 0;
+  background: linear-gradient(#10415c, #061e35);
+  box-shadow: 0 16px 42px #00112499;
+  border-color: #91c3cf;
+}
+#dispatch[open] {
+  display: grid;
+}
+.waybill,
+.times {
+  padding: 14px 18px 0;
+}
+.waybill {
+  background:
+    linear-gradient(#032439ed, #07344de3),
+    url(/chart.svg) center/cover;
+  border-top: 6px solid transparent;
+  border-image: repeating-linear-gradient(
+      -55deg,
+      #ff715b 0 13px,
+      #ffedc0 13px 26px,
+      #24759c 26px 39px,
+      #ffedc0 39px 52px
+    )
+    6;
+}
+.postmark,
+.archive,
+.splits {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#dailyTitle {
+  margin: 0;
+  font-size: 32px;
+  transform: skew(-7deg);
+}
+#dispatch button:not(.gold) {
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--aqua);
+  font-size: 30px;
+}
+#dispatch button:disabled {
+  opacity: 0.35;
+}
+#closeDaily {
+  margin-right: -10px;
+}
+.archive {
+  background: #001f33ba;
+  border: 1px solid #70bfdc77;
+  border-radius: 9px;
+  margin-top: 6px;
+}
+#day {
+  color-scheme: dark;
+  font: 700 17px Barlow;
+  background: none;
+  border: none;
+  color: #fff6d4;
+  width: 154px;
+  height: 44px;
+  touch-action: manipulation;
+  user-select: auto;
+}
+#dispatch #today {
+  font: 700 13px Barlow;
+  letter-spacing: 1px;
+}
+.ticket {
+  position: relative;
+  text-align: left;
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  min-height: 108px;
+  padding: 10px 0 10px 13px;
+  border-radius: 10px;
+  border: 1px solid #fff6d590;
+  overflow: hidden;
+  background:
+    linear-gradient(100deg, #05233cf7 6%, #092944cb 46%, #05314622 78%),
+    url(/chart.svg) 50% 38% / cover;
+}
+.ticket img {
+  position: absolute;
+  right: 1%;
+  height: 94%;
+  top: 4%;
+  transform: rotate(17deg);
+  filter: drop-shadow(4px 7px 2px #0423379e);
+}
+#dispatch small {
+  color: var(--aqua);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+#mailPort {
+  font-size: clamp(17px, 5vw, 22px);
+  letter-spacing: 0.5px;
+}
+#mailPlane {
+  color: #ffe090;
+  font-size: 14px;
+}
+.times {
+  padding-bottom: 26px;
+}
+#dailyBest {
+  display: block;
+  font-size: 34px;
+  color: #ffda6c;
+  margin: 0 0 12px;
+}
+.splits {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #afd1e1;
+}
+.splits span {
+  flex: 1;
+}
+.splits span + span {
+  border-left: 1px solid #86bac55e;
+}
+.splits b {
+  display: block;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: #fff9dc;
+}
+.times p {
+  font-size: 14px;
+  line-height: 1.45;
+  border-top: 1px dashed #9cdbea66;
+  margin: 16px 0 12px;
+  padding-top: 12px;
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  #dispatch {
+    width: min(92vw, 680px);
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+  .waybill {
+    padding: 8px 14px 14px;
+  }
+  .times {
+    padding: 14px 16px 20px;
+  }
+  .times p {
+    margin: 12px 0;
+    padding-top: 8px;
+  }
+  #dailyBest {
+    margin-bottom: 6px;
+  }
+}

@@ -1,6 +1,7 @@
 import {
   editProfile,
   parseTransfer,
+  transferLimit,
   replaceSave,
   type Transfer,
 } from './preferences'
@@ -168,7 +169,7 @@ export function setupHangar(get: () => Transfer, set: (log: Profile) => void) {
     const data = file.files?.[0]
     if (!data) return
     try {
-      if (data.size > 64000) throw Error()
+      if (data.size > transferLimit) throw Error()
       incoming = parseTransfer(await data.text())
       const p = incoming.log
       el('validation').textContent =

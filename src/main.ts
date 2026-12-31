@@ -1,3 +1,5 @@
+import { setupDispatch } from './dispatch'
+import { splitTime } from './daily'
 import { Storm } from './storm'
 import { Aurora } from './aurora'
 import { alternates, milestones, outfit } from './mastery'
@@ -287,6 +289,10 @@ const displayHangar = setupHangar(
   (p) => {
     log = p
   },
+)
+const openDaily = setupDispatch(
+  () => log,
+  (day) => start({ day }),
 )
 const select = (id: string) => element(id) as HTMLSelectElement
 const encounter = select('encounter')
@@ -608,7 +614,9 @@ function pause() {
       ? 'Firing range · ' + sim.plane
       : sim.practice
         ? 'Practice · ' + sim.destination.boss
-        : (sim.boss?.name ?? sim.destination.name) + ' · ' + sim.difficulty,
+        : sim.daily
+          ? 'Daily · ' + sim.daily.day + ' · ' + sim.plane
+          : (sim.boss?.name ?? sim.destination.name) + ' · ' + sim.difficulty,
   )
   toast.hidden = true
   const seconds = Math.ceil(((sim.range ? 1800 : DURATION) - sim.tick) / 60)
@@ -685,7 +693,7 @@ function finish() {
   toast.hidden = true
   overlay.hidden = false
   element('home').hidden = false
-  show('home', 'Hangar')
+  show('home', sim.daily ? 'Daily records' : 'Hangar')
   element('brief').hidden = true
   element('results').hidden = false
   const fmt = (n: number) => n.toLocaleString('en-US')
@@ -703,7 +711,9 @@ function finish() {
   show('award', '')
   show(
     'summaryMode',
-    sim.destination.name + ' · ' + sim.plane + ' · ' + sim.difficulty,
+    sim.daily
+      ? 'Daily · ' + sim.daily.day + ' · ' + sim.plane
+      : sim.destination.name + ' · ' + sim.plane + ' · ' + sim.difficulty,
   )
   const d = sim.dodge
   show(
@@ -779,11 +789,19 @@ function finish() {
         ? closest.goal + ' · ' + closest.value + '/' + closest.total
         : 'All trophies earned',
     )
+    if (run.daily && run.splits.half)
+      show(
+        'near',
+        'Boss at 50% · ' +
+          splitTime(run.splits.half) +
+          '   Finish · ' +
+          splitTime(run.splits.finish),
+      )
     log = result.log
     const delta = run.score - previous
     show(
       'best',
-      'Personal best ' +
+      (run.daily ? 'Daily best ' : 'Personal best ') +
         fmt(best) +
         (delta > 0
           ? previous
@@ -820,28 +838,26 @@ function finish() {
     )
   })
 }
-launch.onclick = () => start(false)
+launch.onclick = () => start()
 element('retry').onclick = () =>
-  start(false, undefined, sim.practice, sim.route)
+  start({ day: sim.daily?.day, practice: sim.practice, destination: sim.route })
 element('practice').onclick = () => {
   const id = Number(encounter.value),
     r = Math.floor(id / 10)
   if (!id || id % 10 > seenPhases(log, r)) return
   bay.close()
-  start(
-    false,
-    undefined,
-    {
+  start({
+    destination: r,
+    practice: {
       phase: id % 10,
       level: +level.value,
       weapons: aux.map((s) => s.value).filter(Boolean) as Weapon[],
     },
-    r,
-  )
+  })
 }
 element('range').onclick = () => {
   bay.close()
-  start(true)
+  start({ range: true })
 }
 let paintRestored = false
 function recover() {
@@ -851,7 +867,8 @@ function recover() {
   const dialog = element('recovery') as HTMLDialogElement
   show(
     'checkpoint',
-    restored.plane +
+    (restored.daily ? 'Daily · ' + restored.daily.day + ' · ' : '') +
+      restored.plane +
       ' · Route ' +
       restored.route +
       ' · ' +
@@ -862,10 +879,12 @@ function recover() {
   dialog.oncancel = (e) => e.preventDefault()
   element('resume').onclick = () => {
     dialog.close()
-    equipped = restored.plane
-    route = restored.route
-    difficulty.value = restored.difficulty
-    start(false, restored)
+    if (!restored.daily) {
+      equipped = restored.plane
+      route = restored.route
+      difficulty.value = restored.difficulty
+    }
+    start({ restored })
     pendingRun = undefined
   }
   element('abandon').onclick = () => {
@@ -879,12 +898,20 @@ function recover() {
   }
   dialog.showModal()
 }
-function start(
-  range: boolean,
-  restored?: Flight,
-  practice?: Practice,
+function start({
+  range = false,
+  restored,
+  practice,
   destination = route,
-) {
+  day,
+}: {
+  range?: boolean
+  restored?: Flight
+  practice?: Practice
+  destination?: number
+  day?: string
+} = {}) {
+  game.resume()
   savedPhase = 0
   interruptedDraft = false
   sound.start(+volume.value / 100, +music.value / 100)
@@ -895,17 +922,19 @@ function start(
   banked = restored ? restored.tick / 1800 : 0
   sim =
     restored ??
-    new Flight(
-      practice ? 'Standard' : selectedMode(),
-      auto.checked,
-      range ? preview : equipped,
-      crypto.getRandomValues(new Uint32Array(1))[0],
-      range,
-      range ? 1 : destination,
-      loadout(log),
-      outfit(log.mastery?.[range ? preview : equipped]),
-      practice,
-    )
+    (day
+      ? Flight.sortie(day)
+      : new Flight(
+          practice ? 'Standard' : selectedMode(),
+          auto.checked,
+          range ? preview : equipped,
+          crypto.getRandomValues(new Uint32Array(1))[0],
+          range,
+          range ? 1 : destination,
+          loadout(log),
+          outfit(log.mastery?.[range ? preview : equipped]),
+          practice,
+        ))
   if (!sim.isolated && !restored) record.begin().catch(saveWarning)
   mode = 'flying'
   toastEnd = noticeEnd = 0
@@ -930,25 +959,34 @@ function start(
   navigator.storage?.persist?.().catch(() => {})
 }
 element('home').onclick = home
-function home() {
+async function home() {
+  if (mode === 'title') return
   const results = mode === 'results'
-  if (!sim.isolated && !results && !sim.cleared)
-    record.save(sim, false, true).catch(saveWarning)
   release()
   sound.stop()
   mode = 'title'
+  paintRestored = false
+  // Finish the exit transaction before exposing Launch or activating a
+  // waiting shell. An immediate reload must not resurrect the old break.
+  flight.inert = true
+  if (!sim.isolated) {
+    if (results || sim.cleared) await settle()
+    else await record.save(sim, false, true).catch(saveWarning)
+    await routeInfo()
+  }
   flight.hidden = true
+  flight.inert = false
   title.hidden = false
   if (sim.isolated) {
     hangar()
     if (sim.practice) element('logTab').click()
-  } else
-    routeInfo().then(() => {
-      if (results && mode === 'title') {
-        preview = equipped
-        hangar()
-      }
-    })
+  } else if (results) {
+    if (sim.daily) openDaily(sim.daily.day)
+    else {
+      preview = equipped
+      hangar()
+    }
+  }
   activateUpdate()
 }
 
@@ -970,6 +1008,7 @@ pad.onpointerdown = (e) => {
     mode === 'results'
   )
     return
+  if (mode === 'paused' || mode === 'ready') game.resume()
   pad.setPointerCapture(e.pointerId)
   contact = {
     id: e.pointerId,
@@ -1124,6 +1163,7 @@ class Sky extends Phaser.Scene {
     loaded.then(() => {
       launch.textContent = 'Launch'
       launch.disabled = false
+      ;(element('daily') as HTMLButtonElement).disabled = false
       ;(element('hangar') as HTMLButtonElement).disabled = false
       recover()
     })
@@ -1221,7 +1261,12 @@ class Sky extends Phaser.Scene {
         element('hint').textContent = 'Drag to steer'
       }
     }
-    if (mode !== 'flying' && !paintRestored) return
+    if (mode !== 'flying' && !paintRestored) {
+      // Menus are DOM overlays. Leave the last frame on screen and stop
+      // re-rasterizing every layer while waiting for the next touch.
+      if (mode !== 'countdown') this.game.pause()
+      return
+    }
     if (!paintRestored) sim.advance(delta)
     const { x, y, tick, shots } = sim
     const reduced = still()
@@ -1318,7 +1363,7 @@ class Sky extends Phaser.Scene {
   }
 }
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: field,
   width: 360 * resolution,
@@ -1331,16 +1376,29 @@ new Phaser.Game({
 })
 
 let registration: ServiceWorkerRegistration | undefined
+let updateReady = false
 function activateUpdate() {
-  if (mode === 'title') registration?.waiting?.postMessage('activate')
+  if (
+    mode !== 'title' ||
+    title.hidden ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  if (updateReady) location.reload()
+  else registration?.waiting?.postMessage('activate')
 }
+document.addEventListener('close', activateUpdate, true)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const controlled = !!navigator.serviceWorker.controller
+  let controlled = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (controlled && mode === 'title') location.reload()
+    if (controlled) {
+      updateReady = true
+      activateUpdate()
+    }
+    controlled = true
   })
   navigator.serviceWorker
-    .register('/sw.js')
+    .register('/sw.js', { updateViaCache: 'none' })
     .then((reg) => {
       registration = reg
       activateUpdate()

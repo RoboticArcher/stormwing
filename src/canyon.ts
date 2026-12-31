@@ -183,13 +183,19 @@ export class Canyon {
   private light: Phaser.GameObjects.Image
   constructor(scene: Phaser.Scene) {
     const tile = (name: string, z: number, paint: (c: Brush) => void) => {
-      const tex = scene.textures.createCanvas(name, 720, 1920)!
-      tex.context.scale(2, 2)
+      // Soft atmospheric layers need only one texel per field unit.
+      const scale = name === 'sirocco' ? 1 : 2
+      const tex = scene.textures.createCanvas(name, 360 * scale, 960 * scale)!
+      tex.context.scale(scale, scale)
       paint(tex.context)
       tex.refresh()
       this.layers.push(
         [0, 1].map(() =>
-          scene.add.image(0, 0, name).setOrigin(0).setScale(0.5).setDepth(z),
+          scene.add
+            .image(0, 0, name)
+            .setOrigin(0)
+            .setScale(1 / scale)
+            .setDepth(z),
         ),
       )
     }

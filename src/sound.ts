@@ -7,6 +7,7 @@ export class Engine {
   private ctx?: AudioContext
   private output?: GainNode
   private motor?: GainNode
+  private motorLevel = 0
   private lastFire = -1
   private lastGraze = -1
   private pitch = 0
@@ -43,11 +44,11 @@ export class Engine {
     if (f.done) this.score?.level(0)
     if (!ctx || !this.output!.gain.value) return
     const t = ctx.currentTime
-    this.motor!.gain.setTargetAtTime(
-      f.charge >= 94 || f.done ? 0 : 0.045,
-      t,
-      0.03,
-    )
+    const level = f.charge >= 94 || f.done ? 0 : 0.045
+    if (level !== this.motorLevel) {
+      this.motor!.gain.setTargetAtTime(level, t, 0.03)
+      this.motorLevel = level
+    }
     const tone = (
       hz: number,
       end: number,

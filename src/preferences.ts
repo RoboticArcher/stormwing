@@ -41,8 +41,23 @@ const legacy = z.strictObject({
   routes: z.record(z.string().regex(/^([2-9]|1[0-2])$/), leg).optional(),
 })
 const rank = count.max(3)
+const date = z.iso.date()
 const profile = legacy
   .extend({
+    daily: z
+      .record(
+        z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}\/v[1-9]\d*$/)
+          .refine((k) => date.safeParse(k.slice(0, 10)).success),
+        z.strictObject({
+          best: count,
+          petrel: count.positive().optional(),
+          half: count.min(14400).optional(),
+          finish: count.min(14400).optional(),
+        }),
+      )
+      .optional(),
     seen: z
       .record(z.string().regex(/^([1-9]|1[0-2])$/), count.min(1).max(2))
       .optional(),
@@ -102,8 +117,9 @@ const transfer = z
       (p.route === 1 || unlocked(p.log, p.route - 1)),
   )
 export type Transfer = Omit<z.infer<typeof transfer>, 'log'> & { log: Profile }
+export const transferLimit = 2_000_000
 export function parseTransfer(json: string) {
-  if (json.length > 64000) throw Error('Oversized save')
+  if (json.length > transferLimit) throw Error('Oversized save')
   return transfer.parse(JSON.parse(json))
 }
 
@@ -281,6 +297,8 @@ export class FlightRecord {
         Error(f.range ? 'Range has no rewards' : 'Practice has no rewards'),
       )
     const stats = {
+      daily: f.daily,
+      splits: { ...f.splits },
       route: f.route,
       plane: f.plane,
       difficulty: f.difficulty,

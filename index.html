@@ -8,6 +8,15 @@
     />
     <meta name="theme-color" content="#0b2b45" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Stormwing" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta
+      name="description"
+      content="Fly twelve storm courier routes and a new daily sortie. Play offline with one thumb."
+    />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -83,16 +92,71 @@
           <div class="tools">
             <button id="hangar" class="settings" disabled>
               Hangar · Kestrel</button
-            ><button class="settings" id="controls">
+            ><button
+              class="settings"
+              id="daily"
+              aria-label="Daily sortie"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M7 2v6m10-6v6M3 10h18" />
+                <path
+                  fill="currentColor"
+                  stroke="none"
+                  d="M13 11l-6 6h4l-1 3 7-6h-5z"
+                /></svg
+              >Daily</button
+            ><button class="settings" id="controls" aria-label="Controls">
               <svg viewBox="0 0 24 24">
                 <path d="M2 7H8M13 7H22M2 17H13M18 17H22" />
                 <circle cx="10" cy="7" r="3" />
-                <circle cx="16" cy="17" r="3" /></svg
-              >Controls
+                <circle cx="16" cy="17" r="3" />
+              </svg>
             </button>
           </div>
         </div>
       </section>
+      <dialog id="dispatch" aria-labelledby="dailyTitle">
+        <div class="waybill">
+          <div class="postmark">
+            <h2 id="dailyTitle">Daily sortie</h2>
+            <button id="closeDaily" aria-label="Close daily sortie">×</button>
+          </div>
+          <div class="archive">
+            <button id="older" aria-label="Previous day">‹</button>
+            <input
+              type="date"
+              id="day"
+              aria-label="Archive date in UTC"
+              min="0001-01-01"
+            />
+            <button id="newer" aria-label="Next day">›</button>
+          </div>
+          <button id="today">Today · UTC</button>
+          <div class="ticket">
+            <img id="loaner" alt="" />
+            <small id="mailRoute"></small>
+            <strong id="mailPort"></strong>
+            <span id="mailPlane"></span>
+          </div>
+        </div>
+        <div class="times">
+          <small>Local best</small>
+          <strong id="dailyBest"></strong>
+          <small>Fastest splits</small>
+          <div class="splits">
+            <span>Petrel<b id="petrelTime"></b></span>
+            <span>Boss at 50%<b id="halfTime"></b></span>
+            <span>Finish<b id="finishTime"></b></span>
+          </div>
+          <p>
+            Standard · Stock gun · No workshop part<br />Normal rewards ·
+            Unlimited retries
+          </p>
+          <button class="gold" id="flyDaily">Fly daily</button>
+        </div>
+      </dialog>
       <dialog id="prefs">
         <h2>Flight controls</h2>
         <label
@@ -241,7 +305,7 @@
             <strong id="cache">Offline cache pending</strong>
             <p>
               On iPhone, tap Share in Safari, then Add to Home Screen. Open once
-              online to cache all nine routes.
+              online to cache all twelve routes and daily flights.
             </p>
           </div>
         </div>

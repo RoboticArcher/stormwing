@@ -1,3 +1,4 @@
+import { dispatch, type Splits } from './daily'
 import { outfit as defaultOutfit, alternates } from './mastery'
 import { effect, type loadout } from './workshop'
 import { aceSchedules, schedules, routes } from './campaign'
@@ -172,6 +173,23 @@ export class Flight {
   private serial = 0
   private elapsed = 0
   private waveSeed = 194
+  daily?: ReturnType<typeof dispatch>
+  readonly splits: Splits = {}
+  static sortie(day: string) {
+    const order = dispatch(day)
+    const f = new Flight(
+      'Standard',
+      false,
+      order.plane,
+      order.cards,
+      false,
+      order.route,
+    )
+    f.daily = order
+    f.waveSeed = order.waves
+    f.lessons.add('Daily · Same gear on every retry')
+    return f
+  }
   private cardSeed: number
   private pickupBonus = 0
   readonly shots = Array.from({ length: 240 }, projectile)
@@ -380,7 +398,9 @@ export class Flight {
       }
     } else b.flash = 3
     b.hp = Math.max(0, b.hp - amount)
+    if (this.daily && b.hp <= b.maxHp / 2) this.splits.half ??= this.tick
     if (!b.hp) {
+      if (this.daily) this.splits.finish = this.tick
       this.beams.length = 0
       for (const bullet of this.hostile) bullet.active = false
       for (const shot of this.shots) shot.active = false
@@ -665,6 +685,7 @@ export class Flight {
     this.kills++
     this.energize(this.build.parts.includes('Coil') ? 2.4 : 2)
     if (e.midboss) {
+      if (this.daily) this.splits.petrel = this.tick
       this.announce('Petrel down')
       for (const b of this.hostile) b.active = false
       for (const dx of [-36, 36]) this.cue('kill', { x: e.x + dx, y: e.y - 6 })
@@ -905,7 +926,8 @@ export class Flight {
       s.r = 1.6 + level * 0.34
       s.pierce = !!this.burst
       // Spread pellets share penetration against the flagship’s thick plating.
-      s.armor = 1 - (level - 1) / 8
+      s.armor =
+        manta && target ? 2 / count : 1 - (level - 1) * (manta ? 0.08 : 0.1)
       s.hits.clear()
     }
   }
@@ -956,7 +978,12 @@ export class Flight {
     s.vy = -speed * Math.cos(a)
     s.r = r
     s.damage = damage
-    s.armor = 1
+    // Extra rails already penetrate the full column. Keep focused boss
+    // damage in step with the spread guns as POW climbs.
+    s.armor =
+      kind === 'main'
+        ? 1 - (this.gunLevel - 1) * (this.plane === 'Needle' ? 0.08 : 0.04)
+        : 1
     s.pierce = pierce
     s.hits.clear()
     s.life = kind === 'fragment' ? 18 : 120
@@ -982,8 +1009,8 @@ export class Flight {
         Math.hypot(e.x - s.x, e.y - s.y) <= radius + e.radius
       )
         this.damage(e, shell ? s.damage * 0.55 : rocket ? 1.5 : 4)
-    if (this.boss?.ready)
-      this.strike(this.boss, shell ? s.damage * 0.55 : rocket ? 1.5 : 4)
+    // Keep shell splash on the fleet. The boss already took the direct hit.
+    if (!shell && this.boss?.ready) this.strike(this.boss, rocket ? 1.5 : 4)
     if (this.cleared) return
     if (rocket && this.build.evolved('Rockets'))
       for (let i = 0; i < 5; i++)
@@ -1440,9 +1467,23 @@ export class Flight {
           s.vy = 0.8 * s.vy + 1.4 * Math.sin(a)
         }
       }
+      // Reject disjoint swept bounds before touching the piercing-hit set
+      // or projecting onto the segment. Fast diagonal shots still sweep.
+      const travelX = Math.abs(s.vx),
+        travelY = Math.abs(s.vy)
       for (const e of this.enemies) {
-        if (e.hp <= 0 || e.y < 0 || s.hits.has(e.id)) continue
-        if (sweep(s.x - e.x, s.y - e.y, s.vx, s.vy) <= (e.radius + s.r) ** 2) {
+        const radius = e.radius + s.r
+        const dx = s.x - e.x,
+          dy = s.y - e.y
+        if (
+          Math.abs(dx) > radius + travelX ||
+          Math.abs(dy) > radius + travelY ||
+          e.hp <= 0 ||
+          e.y < 0 ||
+          s.hits.has(e.id)
+        )
+          continue
+        if (sweep(dx, dy, s.vx, s.vy) <= radius ** 2) {
           this.damage(e, s.damage)
           this.detonate(
             s,
@@ -1540,7 +1581,9 @@ export class Flight {
       }
       if (t === 105 && !this.practice) {
         this.announce(
-          this.route === 12 ? 'All twelve beacons lit' : 'Beacon lit',
+          this.route === 12 && !this.daily
+            ? 'All twelve beacons lit'
+            : 'Beacon lit',
         )
         this.cue('beacon')
       }

@@ -627,17 +627,15 @@ export class CombatView {
         reduced || e.sniper || e.midboss || e.special
           ? 0
           : -e.bank * 0.24 * Math.cos(e.age / 46)
-      this.shadows[n]
-        .setTexture(key)
+      const shadow = this.shadows[n]
+      if (shadow.texture.key !== key) shadow.setTexture(key)
+      shadow
         .setVisible(true)
         .setPosition(e.x + 7, e.y + 11)
         .setAngle(bank)
       const sprite = this.fleet[n++]
-      sprite
-        .setVisible(true)
-        .setTexture(key)
-        .setAngle(bank)
-        .setPosition(e.x, e.y)
+      if (sprite.texture.key !== key) sprite.setTexture(key)
+      sprite.setVisible(true).setAngle(bank).setPosition(e.x, e.y)
       if (e.midboss) {
         if (e.hp < PETREL_HP / 2) {
           const x = e.x + 31
@@ -710,12 +708,15 @@ export class CombatView {
       this.pickups[n++].setVisible(false)
     n = 0
     for (const b of f.hostile)
-      if (b.active)
-        this.rounds[n++]
-          .setTexture(contrast ? (b.sniper ? 'bolt' : 'diamond') : 'round')
-          .setVisible(true)
-          .setPosition(b.x, b.y)
-          .setScale(b.sniper ? 0.5 : 0.42)
+      if (b.active) {
+        const sprite = this.rounds[n++]
+        const key = contrast ? (b.sniper ? 'bolt' : 'diamond') : 'round'
+        if (sprite.texture.key !== key) sprite.setTexture(key)
+        if (!sprite.visible) sprite.setVisible(true)
+        const scale = b.sniper ? 0.5 : 0.42
+        if (sprite.scaleX !== scale) sprite.setScale(scale)
+        sprite.setPosition(b.x, b.y)
+      }
     while (n < this.rounds.length && this.rounds[n].visible)
       this.rounds[n++].setVisible(false)
 

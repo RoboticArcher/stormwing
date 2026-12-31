@@ -112,8 +112,10 @@ export class Aurora {
       depth: number,
       paint: (c: Pen) => void,
     ) => {
-      const tex = scene.textures.createCanvas(key, 720, 1920)!
-      tex.context.scale(2, 2)
+      // Soft atmospheric layers need only one texel per field unit.
+      const scale = key === 'curtains' || key === 'spindrift' ? 1 : 2
+      const tex = scene.textures.createCanvas(key, 360 * scale, 960 * scale)!
+      tex.context.scale(scale, scale)
       paint(tex.context)
       tex.refresh()
       for (const start of [0, -960]) {
@@ -121,7 +123,7 @@ export class Aurora {
           .image(0, start, key)
           .setOrigin(0)
           .setDepth(depth)
-          .setScale(0.5)
+          .setScale(1 / scale)
         this.layers.push({ image, speed, start })
       }
     }

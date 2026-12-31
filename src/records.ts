@@ -1,3 +1,4 @@
+import type { DailyRecord } from './daily'
 import type { Fleet } from './mastery'
 import { pilot, callsigns, modules } from './workshop'
 import type { Difficulty, Flight } from './flight'
@@ -12,6 +13,7 @@ type Route = {
   medals: string[]
 }
 export interface Logbook {
+  daily?: Record<string, DailyRecord>
   mastery?: Fleet
   seen?: Record<number, number>
   trophies?: { grazes: number; evolutions: Weapon[]; clean: boolean }
@@ -89,6 +91,7 @@ export function nextGoal(log: Logbook) {
 export function report(
   f: Pick<
     Flight,
+    | 'daily'
     | 'route'
     | 'plane'
     | 'difficulty'
@@ -97,21 +100,34 @@ export function report(
     | 'cleared'
     | 'medals'
     | 'rescued'
-  >,
+  > &
+    Partial<Pick<Flight, 'splits'>>,
   log: Logbook,
   final: boolean,
 ) {
   const route = page(log, f.route)[f.difficulty]
   const key = bestKey(f.plane)
-  const previous = route[key] ?? 0
+  const daily = f.daily
+  const record = daily ? log.daily?.[daily.key] : undefined
+  const previous = (daily ? record?.best : route[key]) ?? 0
+  const best = final ? Math.max(previous, f.score) : previous
   const sectors = Math.min(4, Math.floor(f.tick / 3600))
   const earned = final ? f.medals : []
   const first = earned.filter((m) => !route.medals.includes(m))
   route.medals.push(...first)
-  if (final) route[key] = Math.max(previous, f.score)
+  // Standard medals and earnings apply as usual. The loaner's score
+  // competes only with other attempts at this dispatch.
+  if (final && daily) {
+    const entry = ((log.daily ??= {})[daily.key] ??= { best: 0 })
+    entry.best = best
+    for (const split of ['petrel', 'half', 'finish'] as const) {
+      const tick = f.splits?.[split]
+      if (tick) entry[split] = Math.min(tick, entry[split] ?? Infinity)
+    }
+  } else if (final) route[key] = best
   const exp = 50 * sectors + (final && f.cleared ? 100 : 0) + 100 * first.length
   const scrap = sectors * 10 + (final && f.cleared ? 20 : 0)
-  return { previous, best: route[key] ?? 0, first, exp, scrap }
+  return { previous, best, first, exp, scrap }
 }
 
 export const aceOpen = (log: Logbook, route: number) =>
