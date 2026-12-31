@@ -1,3 +1,4 @@
+import { effect, type loadout } from './workshop'
 import { schedules, routes } from './campaign'
 import {
   Build,
@@ -23,10 +24,12 @@ export const STEP_MS = 1000 / 60
 export const clamp = (n: number, low: number, high: number) =>
   Math.min(high, Math.max(low, n))
 
+const nextSeed = (state: number) =>
+  (Math.imul(state, 1664525) + 1013904223) >>> 0
 export function randomStream(seed: number) {
   let state = seed >>> 0
   return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    state = nextSeed(state)
     return state / 4294967296
   }
 }
@@ -156,7 +159,9 @@ export class Flight {
   private wave = 0
   private serial = 0
   private elapsed = 0
-  private rng = randomStream(194)
+  private waveSeed = 194
+  private cardSeed: number
+  private pickupBonus = 0
   readonly shots = Array.from({ length: 240 }, projectile)
   readonly hostile = Array.from({ length: 350 }, projectile)
   readonly enemies: Enemy[] = []
@@ -186,11 +191,53 @@ export class Flight {
     private readonly draftSeed?: number,
     readonly range = false,
     readonly route = 1,
+    gear?: ReturnType<typeof loadout>,
   ) {
-    this.build = new Build(randomStream(draftSeed ?? 0))
+    this.cardSeed = draftSeed ?? 0
+    this.build = new Build(
+      () => (this.cardSeed = nextSeed(this.cardSeed)) / 4294967296,
+    )
+    if (gear && !range) {
+      const { part, rank } = gear
+      if (part === 'Magnet') this.pickupBonus = 8 * rank
+      if (part === 'Plating') this.immunity = 120 * rank
+      if (part === 'Capacitor') this.charge = 10 * rank
+      this.lessons.add(part + ' · ' + effect(part, rank))
+    }
     this.hull = this.maxHull =
       (difficulty === 'Cadet' ? 5 : 3) + (plane === 'Atlas' ? 1 : 0)
     if (plane === 'Atlas') this.lastShot = -30
+  }
+  // IndexedDB preserves Sets and Infinity. Keep empty pool slots implicit and
+  // restore each active projectile at its original index for stable hit order.
+  checkpoint() {
+    const { shots, hostile, cues, build, ...state } = this
+    const active = (pool: Round[]) =>
+      pool.flatMap((round, i) => (round.active ? [{ i, round }] : []))
+    return structuredClone({
+      state,
+      build: build.snapshot(),
+      shots: active(shots),
+      hostile: active(hostile),
+    })
+  }
+  static restore(data: ReturnType<Flight['checkpoint']>) {
+    const { state, build, shots, hostile } = structuredClone(data)
+    const f = new Flight(
+      state.difficulty,
+      state.autoBomb,
+      state.plane,
+      undefined,
+      false,
+      state.route,
+    )
+    Object.assign(f, state)
+    Object.assign(f.build, build)
+    if (state.boss)
+      f.boss = Object.assign(new Breakwater(state.route), state.boss)
+    for (const { i, round } of shots) f.shots[i] = round
+    for (const { i, round } of hostile) f.hostile[i] = round
+    return f
   }
   get destination() {
     return routes[this.route - 1]
@@ -561,10 +608,14 @@ export class Flight {
       const dx = this.x - c.x,
         dy = this.y - c.y
       const distance = Math.hypot(dx, dy)
-      const pull = clamp(((c.recovery ? 68 : 90) - distance) / 55, 0, 1)
+      const pull = clamp(
+        ((c.recovery ? 68 : 90) + this.pickupBonus - distance) / 55,
+        0,
+        1,
+      )
       c.x += dx * pull * 0.12
       c.y += dy * pull * 0.12 + 1.65 * (1 - pull)
-      if (distance <= 48) {
+      if (distance <= 48 + this.pickupBonus) {
         if (c.cargo) this.collect(c.cargo)
         else {
           const before = this.gunLevel
@@ -905,7 +956,7 @@ export class Flight {
         ? pattern === 'left'
           ? -1
           : 1
-        : this.rng() < 0.5
+        : (this.waveSeed = nextSeed(this.waveSeed)) < 2147483648
           ? -1
           : 1
       const wing =

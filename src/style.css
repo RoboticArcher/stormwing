@@ -1242,3 +1242,356 @@ header {
 #hull.six {
   font-size: 14px;
 }
+
+/* The pilot's desk looks out through the trusses at the atolls. */
+#bay {
+  padding: 0 14px 22px;
+  max-height: calc(
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px
+  );
+  background: linear-gradient(155deg, #17465e, #071e36 70%);
+  overscroll-behavior: contain;
+}
+.logstrip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 24px 10px 11px 15px;
+  background:
+    linear-gradient(90deg, #041b30c9, #072640b0 60%, #04193286),
+    url(/hangar.svg) center/100% 100%,
+    url(/atolls.svg) center 56%/155% auto;
+  border-bottom: 1px solid #77afc3;
+  text-shadow: 0 2px 4px #03203b;
+}
+.logstrip img {
+  width: 16%;
+  filter: drop-shadow(1px 3px 1px #081c35);
+}
+.logstrip small,
+#parts small,
+#milestone {
+  display: block;
+  color: #b6e3f3;
+  font-size: 13px;
+}
+.logstrip strong,
+#parts strong,
+#install strong {
+  font: 900 20px 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+#scrap {
+  margin-left: auto;
+  color: #ffdb6a;
+  white-space: nowrap;
+  font-size: 17px;
+}
+#closeBay {
+  padding: 0;
+  min-width: 40px;
+  font: 700 28px Barlow;
+}
+#bay nav {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #42718a;
+}
+#bay nav button {
+  flex: 1;
+  font-size: 17px;
+  padding: 0;
+  letter-spacing: 1px;
+  color: #a9cdde;
+}
+#bay nav [aria-pressed='true'] {
+  box-shadow: inset 0 -3px #ffd35b;
+  color: #ffdc67;
+  background: linear-gradient(transparent, #ffcb4315);
+}
+#bay button:active:not(:disabled, .gold) {
+  filter: brightness(1.3);
+}
+.planes button {
+  position: relative;
+  overflow: hidden;
+}
+.planes button[aria-pressed='true'] {
+  background:
+    radial-gradient(ellipse at 50% 42%, #33849d88, transparent 65%),
+    repeating-radial-gradient(
+      circle at 50% 40%,
+      #83e8ff25 0 1px,
+      transparent 1px 22px
+    ),
+    #0b334b;
+}
+.planes button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 9px solid transparent;
+  border-top-color: #ffda5b;
+  border-right-color: #ffda5b;
+}
+#shopPanel p,
+#savePanel p {
+  font-size: 14px;
+  line-height: 1.35;
+  color: #d0ecfa;
+}
+#parts {
+  display: grid;
+  gap: 9px;
+}
+#parts > div,
+#install {
+  background: linear-gradient(145deg, #0c344d, #061d33);
+  border: 1px solid #366482;
+  border-radius: 12px;
+  padding: 12px;
+}
+#parts > div {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  text-align: left;
+  align-items: center;
+  gap: 6px;
+}
+#parts svg {
+  width: 30px;
+  stroke: #8fedfa;
+  stroke-width: 1.7;
+  fill: #157d9f;
+  stroke-linejoin: round;
+}
+#parts .fitted {
+  border-color: #ffc858;
+  box-shadow: inset 0 0 22px #ffc85819;
+}
+#parts .fitted svg {
+  stroke: #ffe478;
+  fill: #ae6624;
+}
+#parts .fitted strong {
+  color: #ffda73;
+}
+#parts button,
+.transfer button,
+#confirm button {
+  font-size: 16px;
+  letter-spacing: 0.6px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: #194c6b;
+  border: 1px solid #4282a2;
+  border-radius: 8px;
+  color: #95f1ff;
+}
+#parts .purchase:not(:disabled),
+#confirm #replace {
+  background: linear-gradient(#ffe37f, #ffb02c);
+  color: #082a43;
+  border-color: #ffd870;
+}
+#parts button:disabled {
+  background: #0b243a;
+  color: #afc4d2;
+  border-color: #30516a;
+}
+#parts button + button {
+  grid-column: 1/-1;
+  font: 700 13px Barlow;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#parts button:disabled + button {
+  min-height: 26px;
+  border: 0;
+  background: none;
+}
+#bay label {
+  margin: 10px 0;
+}
+#milestone,
+#cache {
+  color: #ffda73;
+}
+#savePanel {
+  padding: 8px;
+}
+.transfer,
+#confirm {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.transfer button {
+  width: 45%;
+  font-size: 19px;
+}
+#install {
+  margin-top: 18px;
+}
+#install p {
+  margin-bottom: 0;
+}
+#validation,
+#saveError {
+  color: #ffdf94;
+}
+#recovery {
+  background: linear-gradient(#195672, #071e36);
+}
+#recovery h2 {
+  margin-top: 6px;
+}
+#recovery #abandon {
+  margin-top: 14px;
+  font-size: 16px;
+  color: #97e3f7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .logstrip {
+    animation: overlook 26s ease-in-out infinite alternate;
+  }
+  @keyframes overlook {
+    to {
+      background-position:
+        0 0,
+        center,
+        60% 56%;
+    }
+  }
+  body:not(.still) .planes [aria-pressed='true'] img {
+    animation: fly 3s ease-in-out infinite;
+  }
+}
+@media (orientation: landscape) {
+  #bay {
+    padding-bottom: 14px;
+  }
+  .logstrip {
+    padding: 4px 12px;
+  }
+  .logstrip img {
+    width: 65px;
+  }
+  .logstrip small {
+    display: inline;
+    margin-left: 10px;
+  }
+  #bay nav {
+    margin-bottom: 6px;
+  }
+  #bay nav button {
+    min-height: 40px;
+  }
+  .planes img {
+    height: clamp(38px, 14dvh, 75px);
+  }
+  #fleetPanel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  #fleetPanel .planes,
+  #access {
+    grid-column: 1/-1;
+  }
+  #range {
+    margin: 0;
+  }
+  #equip {
+    min-height: 44px;
+    width: 94%;
+  }
+  #access {
+    margin: 7px auto;
+  }
+  #parts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #parts > div {
+    padding: 7px;
+    grid-template-columns: 26px 1fr;
+    gap: 4px;
+  }
+  #parts svg {
+    width: 24px;
+  }
+  #parts button {
+    grid-column: 1/-1;
+    min-height: 38px;
+  }
+  #parts button + button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  #shopPanel p {
+    margin: 5px 0;
+  }
+  #shopPanel label {
+    display: inline-flex;
+    gap: 12px;
+    margin: 7px;
+  }
+  #milestone {
+    display: inline;
+  }
+  #savePanel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    align-items: center;
+  }
+  #savePanel h2 {
+    display: none;
+  }
+  #savePanel p,
+  #install {
+    margin: 0;
+  }
+  #install {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 365px) {
+  .logstrip img {
+    display: none;
+  }
+}
+.planes .locked:before {
+  content: '';
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  left: 7px;
+  top: 7px;
+  background: center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 1 1 10 0v3M5 11h14v10H5z' fill='%230e344d' stroke='%23bce0e9' stroke-linejoin='round' stroke-width='2'/%3E%3Cpath d='M12 14v4' stroke='%23ffde76' stroke-width='2'/%3E%3C/svg%3E");
+}
+#parts .fitted button[aria-pressed='true'] {
+  color: #ffdb6a;
+  border-color: #c29147;
+  background: #483922;
+}
+@media (orientation: portrait) {
+  #parts button.purchase:only-of-type {
+    max-width: 112px;
+  }
+  .logstrip {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  #pilot {
+    letter-spacing: 0.4px;
+  }
+}

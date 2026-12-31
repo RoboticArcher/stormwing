@@ -141,32 +141,82 @@
         <button id="closeChart">Back</button>
       </dialog>
       <dialog id="bay">
-        <h2>Courier hangar</h2>
-        <div class="planes">
-          <button id="kestrel">
-            <img src="/kestrel.svg" alt="" />Kestrel<small
-              >Twin guns · Crossfire</small
-            >
-          </button>
-          <button id="manta">
-            <img src="/manta.svg" alt="" />Manta<small
-              >Wide fan · Focus burst</small
-            >
-          </button>
-          <button id="needle">
-            <img src="/needle.svg" alt="" />Needle<small
-              >Piercing rails · Echo</small
-            >
-          </button>
-          <button id="atlas">
-            <img src="/atlas.svg" alt="" />Atlas<small
-              >Shells · Extra hull</small
-            >
-          </button>
+        <div class="logstrip">
+          <img src="/badge.svg" alt="" />
+          <div><strong id="pilot"></strong><small id="experience"></small></div>
+          <strong id="scrap"></strong>
+          <button id="closeBay" aria-label="Close hangar">×</button>
         </div>
-        <p id="access"></p>
-        <button id="range">Firing range · 30s</button>
-        <button id="equip" class="gold">Equip</button>
+        <nav>
+          <button id="fleetTab">Aircraft</button
+          ><button id="shopTab">Workshop</button
+          ><button id="saveTab">Saves</button>
+        </nav>
+        <div id="fleetPanel">
+          <div class="planes">
+            <button id="kestrel">
+              <img src="/kestrel.svg" alt="" />Kestrel<small
+                >Twin guns · Crossfire</small
+              >
+            </button>
+            <button id="manta">
+              <img src="/manta.svg" alt="" />Manta<small
+                >Wide fan · Focus burst</small
+              >
+            </button>
+            <button id="needle">
+              <img src="/needle.svg" alt="" />Needle<small
+                >Piercing rails · Echo</small
+              >
+            </button>
+            <button id="atlas">
+              <img src="/atlas.svg" alt="" />Atlas<small
+                >Shells · Extra hull</small
+              >
+            </button>
+          </div>
+          <p id="access"></p>
+          <button id="range">Firing range · 30s</button>
+          <button id="equip" class="gold">Equip</button>
+        </div>
+        <div id="shopPanel" hidden>
+          <p>Equip one part for free. Earn 10 scrap per sector.</p>
+          <div id="parts"></div>
+          <label>Callsign<select id="callsign"></select></label>
+          <small id="milestone"></small>
+        </div>
+        <div id="savePanel" hidden>
+          <h2>Pilot logbook</h2>
+          <p>
+            Save a copy in Files to move your pilot, fleet and controls between
+            Safari and the Home Screen.
+          </p>
+          <div class="transfer">
+            <button id="export">Export</button
+            ><button id="import">Import</button>
+          </div>
+          <input type="file" id="file" accept=".json,application/json" hidden />
+          <p id="validation" role="status"></p>
+          <div id="confirm" hidden>
+            <button id="cancel">Cancel</button
+            ><button id="replace">Replace save</button>
+          </div>
+          <div id="install">
+            <strong id="cache">Offline cache pending</strong>
+            <p>
+              On iPhone, tap Share in Safari, then Add to Home Screen. Open once
+              online to cache all six routes.
+            </p>
+          </div>
+        </div>
+        <div id="saveError" role="alert"></div>
+      </dialog>
+      <dialog id="recovery">
+        <img src="/badge.svg" width="100" alt="" />
+        <h2>Flight interrupted</h2>
+        <p id="checkpoint"></p>
+        <button class="gold" id="resume">Resume flight</button>
+        <button id="abandon">End flight · Keep rewards</button>
       </dialog>
       <section id="flight" hidden>
         <header>

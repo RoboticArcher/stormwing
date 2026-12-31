@@ -1,3 +1,5 @@
+import { setupHangar } from './hangar'
+import { stock, loadout, pilot } from './workshop'
 import { Canyon } from './canyon'
 import { cardFace, paths } from './cards'
 import { planes, type Plane } from './lab'
@@ -12,7 +14,8 @@ import { Atolls } from './terrain'
 import {
   readControls,
   saveControls,
-  readLog,
+  readSave,
+  type Controls,
   FlightRecord,
 } from './preferences'
 
@@ -102,6 +105,12 @@ let receipt:
 function settle() {
   return (receipt ??= record.save(sim, true).catch(() => undefined))
 }
+function saveWarning() {
+  sim.lessons.add('Save interrupted · Check storage')
+}
+function checkpoint() {
+  record.save(sim).catch(saveWarning)
+}
 let banked = 0
 function bankProgress() {
   if (sim.range) return
@@ -111,8 +120,10 @@ function bankProgress() {
   }
   const stop = Math.min(8, Math.floor(sim.tick / 1800))
   if (stop !== banked || mode === 'paused') {
+    if (stop === 2 && banked < stop)
+      sim.lessons.add('Sectors earn scrap for the workshop')
     banked = stop
-    record.save(sim).catch(() => console.warn('Could not bank sector'))
+    checkpoint()
   }
 }
 let mode:
@@ -139,7 +150,7 @@ function applyControls() {
 
 let equipped: Plane = 'Kestrel'
 let preview: Plane = 'Kestrel'
-let log = freshLog()
+let log = { ...freshLog(), ...stock() }
 let route = 1
 const bay = element('bay') as HTMLDialogElement
 const chart = element('chart') as HTMLDialogElement
@@ -153,8 +164,12 @@ const descriptions = {
 function inspect(plane: Plane) {
   preview = plane
   const locked = !available(log, plane)
-  for (const p of planes)
-    element(p.toLowerCase()).setAttribute('aria-pressed', String(p === plane))
+  for (const p of planes) {
+    const card = element(p.toLowerCase())
+    card.setAttribute('aria-pressed', String(p === plane))
+    card.classList.toggle('locked', !available(log, p))
+    card.title = available(log, p) ? p : p + ' · Range only'
+  }
   show(
     'access',
     !locked
@@ -167,7 +182,21 @@ function inspect(plane: Plane) {
   )
   show('equip', locked ? 'Back' : 'Equip ' + plane)
 }
+const displayHangar = setupHangar(
+  () => ({
+    game: 'Stormwing',
+    version: 3,
+    log,
+    controls: settings(),
+    plane: equipped,
+    route,
+  }),
+  (p) => {
+    log = p
+  },
+)
 function hangar() {
+  displayHangar(log)
   inspect(preview)
   bay.showModal()
 }
@@ -274,10 +303,12 @@ function renderTitle() {
   if (bay.open) inspect(preview)
   if (chart.open) map()
 }
-function routeInfo() {
-  readLog()
+let pendingRun: Awaited<ReturnType<typeof readSave>>['run']
+function routeInfo(boot = false) {
+  return readSave()
     .then((value) => {
-      log = value
+      log = value.log
+      if (boot) pendingRun = value.run
       try {
         const saved = localStorage.getItem('stormwing:plane:v1') as Plane
         if (planes.includes(saved) && available(log, saved)) equipped = saved
@@ -286,9 +317,9 @@ function routeInfo() {
       } catch {}
       renderTitle()
     })
-    .catch(() => show('routeBest', ''))
+    .catch(() => show('routeBest', 'Storage unavailable'))
 }
-readControls()
+const loaded = readControls()
   .then((value) => {
     if (!value) return
     if (mode === 'title') difficulty.value = value.difficulty ?? 'Standard'
@@ -301,25 +332,28 @@ readControls()
     applyControls()
   })
   .catch(() => console.warn('Using session controls'))
-  .finally(routeInfo)
+  .then(() => routeInfo(true))
 motion.addEventListener('change', applyControls)
 element('controls').onclick = () => prefs.showModal()
 difficulty.onchange = () => {
-  routeInfo()
+  renderTitle()
   saveSettings()
 }
 prefs.onclose = saveSettings
-function saveSettings() {
-  applyControls()
-  saveControls({
+function settings(): Controls {
+  return {
     hand: hand.value === 'left' ? 'left' : 'right',
-    gain: +gain.value,
+    gain: +gain.value as Controls['gain'],
     reduce: reduce.checked,
     button: trigger.value === 'button',
     volume: +volume.value,
     autoBomb: auto.checked,
     difficulty: difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
-  }).catch(() => console.warn('Storage unavailable'))
+  }
+}
+function saveSettings() {
+  applyControls()
+  saveControls(settings()).catch(() => console.warn('Storage unavailable'))
 }
 
 function release() {
@@ -356,6 +390,7 @@ function deal() {
       button.onclick = () => {
         if (contact || mode !== 'draft') return
         sim.choose(card)
+        checkpoint()
         draft.hidden = true
         mode = 'ready'
         show('hint', 'Touch to fly')
@@ -377,6 +412,7 @@ function deal() {
 }
 redraw.onclick = () => {
   sim.build.deal(sim.hull < sim.maxHull)
+  checkpoint()
   deal()
 }
 function pause() {
@@ -462,7 +498,7 @@ function finish() {
   toast.hidden = true
   overlay.hidden = false
   element('home').hidden = false
-  show('home', sim.cleared ? 'Route map' : 'Return to title')
+  show('home', 'Hangar')
   element('brief').hidden = true
   element('results').hidden = false
   const fmt = (n: number) => n.toLocaleString('en-US')
@@ -517,7 +553,8 @@ function finish() {
       show('best', 'Storage unavailable · Unsaved')
       return
     }
-    const { previous, best, first, exp, goal } = result
+    const { previous, best, first, exp, scrap, goal } = result
+    const levelUp = pilot(result.log.exp).level > pilot(log.exp).level
     const newlyOpen = run.cleared && !unlocked(log, run.route)
     const newPlanes = planes.filter(
       (p) => !available(log, p) && available(result.log, p),
@@ -541,10 +578,10 @@ function finish() {
       'award',
       '+' +
         exp +
-        ' EXP' +
-        (run.medals.length
-          ? ' · +' + fmt(run.medals.length * 2000) + ' medal points'
-          : ''),
+        ' EXP · +' +
+        scrap +
+        ' scrap' +
+        (levelUp ? ' · Pilot Lv' + pilot(log.exp).level : ''),
     )
     show(
       'goal',
@@ -552,7 +589,9 @@ function finish() {
         ? newPlanes.join(' + ') + ' unlocked · Visit Hangar'
         : newlyOpen && run.route < routes.length
           ? 'Route ' + (run.route + 1) + ' open · Visit route map'
-          : 'Next unlock · ' + goal,
+          : goal === 'Pilot level 50'
+            ? 'Pilot level 50 · Fleet complete'
+            : 'Next unlock · ' + goal,
     )
     medals.forEach((m, i) =>
       badges[i].classList.toggle('first', first.includes(m)),
@@ -564,22 +603,62 @@ element('range').onclick = () => {
   bay.close()
   start(true)
 }
-function start(range: boolean) {
+let paintRestored = false
+function recover() {
+  const run = pendingRun
+  if (!run?.checkpoint) return
+  const restored = Flight.restore(run.checkpoint)
+  const dialog = element('recovery') as HTMLDialogElement
+  show(
+    'checkpoint',
+    restored.plane +
+      ' · Route ' +
+      restored.route +
+      ' · ' +
+      restored.difficulty +
+      ' · ' +
+      clock(restored.tick / 60),
+  )
+  dialog.oncancel = (e) => e.preventDefault()
+  element('resume').onclick = () => {
+    dialog.close()
+    equipped = restored.plane
+    route = restored.route
+    difficulty.value = restored.difficulty
+    start(false, restored)
+    pendingRun = undefined
+  }
+  element('abandon').onclick = () => {
+    new FlightRecord(run)
+      .save(restored, false, true)
+      .then(() => {
+        dialog.close()
+        pendingRun = undefined
+      })
+      .catch(() => show('checkpoint', 'Save changed · Reload to try again'))
+  }
+  dialog.showModal()
+}
+function start(range: boolean, restored?: Flight) {
   interruptedDraft = false
   sound.start(+volume.value / 100)
   element('results').hidden = true
   bomb.hidden = trigger.value !== 'button'
   receipt = undefined
-  record = new FlightRecord()
-  banked = 0
-  sim = new Flight(
-    difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
-    auto.checked,
-    range ? preview : equipped,
-    crypto.getRandomValues(new Uint32Array(1))[0],
-    range,
-    range ? 1 : route,
-  )
+  record = new FlightRecord(restored ? pendingRun : undefined)
+  banked = restored ? restored.tick / 1800 : 0
+  sim =
+    restored ??
+    new Flight(
+      difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
+      auto.checked,
+      range ? preview : equipped,
+      crypto.getRandomValues(new Uint32Array(1))[0],
+      range,
+      range ? 1 : route,
+      loadout(log),
+    )
+  if (!range && !restored) record.begin().catch(saveWarning)
   mode = 'flying'
   toastEnd = noticeEnd = 0
   toast.hidden = true
@@ -594,19 +673,33 @@ function start(range: boolean) {
   overlay.hidden = true
   flight.hidden = false
   element('hint').textContent = 'Drag to steer'
+  if (restored) {
+    interruptedDraft = true
+    paintRestored = true
+    if (sim.build.hand.length) deal()
+    else pause()
+  }
   navigator.storage?.persist?.().catch(() => {})
 }
 element('home').onclick = home
 function home() {
+  const results = mode === 'results'
+  if (!sim.range && !results && !sim.cleared)
+    record.save(sim, false, true).catch(saveWarning)
   release()
   sound.stop()
   mode = 'title'
   flight.hidden = true
   title.hidden = false
-  routeInfo()
-  activateUpdate()
   if (sim.range) hangar()
-  else if (sim.cleared) map()
+  else
+    routeInfo().then(() => {
+      if (results && mode === 'title') {
+        preview = equipped
+        hangar()
+      }
+    })
+  activateUpdate()
 }
 
 function feedback(x: number, y: number) {
@@ -776,9 +869,12 @@ class Sky extends Phaser.Scene {
       .circle(0, 0, CORE, 0xffffff)
       .setDepth(9)
       .setStrokeStyle(1.5, 0x07182e)
-    launch.textContent = 'Launch'
-    launch.disabled = false
-    ;(element('hangar') as HTMLButtonElement).disabled = false
+    loaded.then(() => {
+      launch.textContent = 'Launch'
+      launch.disabled = false
+      ;(element('hangar') as HTMLButtonElement).disabled = false
+      recover()
+    })
   }
 
   private contrails(reduced: boolean) {
@@ -832,8 +928,8 @@ class Sky extends Phaser.Scene {
         element('hint').textContent = 'Drag to steer'
       }
     }
-    if (mode !== 'flying') return
-    sim.advance(delta)
+    if (mode !== 'flying' && !paintRestored) return
+    if (!paintRestored) sim.advance(delta)
     const { x, y, tick, shots } = sim
     const reduced = still()
     instruments()
@@ -907,6 +1003,11 @@ class Sky extends Phaser.Scene {
             14 * Math.sin(roll),
           y - 15 + (22 * i - 11) * Math.sin(roll),
         )
+    if (paintRestored) {
+      paintRestored = false
+      toast.hidden = true
+      return
+    }
     if (sim.range)
       show('hint', 'Range · ' + Math.ceil((1800 - tick) / 60) + 's')
     if (sim.done) {
@@ -948,5 +1049,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       reg.onupdatefound = () =>
         reg.installing?.addEventListener('statechange', activateUpdate)
     })
-    .catch(() => console.warn('Offline cache unavailable'))
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => show('cache', 'Ready offline · All six routes'))
+    .catch(() => show('cache', 'Offline cache unavailable'))
 }

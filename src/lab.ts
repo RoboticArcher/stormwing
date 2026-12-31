@@ -66,6 +66,10 @@ export class Build {
   redrawn = false
   canRedraw = false
   constructor(private random: () => number) {}
+  snapshot() {
+    const { random, ...state } = this
+    return state
+  }
   evolved(w: Weapon) {
     return this.rank[w] === 3 && this.parts.includes(partner(w))
   }

@@ -1,17 +1,81 @@
-import { freshLog, report, nextGoal, type Logbook } from './records'
+import { z } from 'zod'
+import { freshLog, report, nextGoal, available, unlocked } from './records'
 import type { Flight } from './flight'
-import type { Difficulty } from './flight'
-export interface Controls {
-  hand: 'left' | 'right'
-  gain: number
-  reduce: boolean
-  button?: boolean
-  autoBomb?: boolean
-  difficulty?: Difficulty
-  volume?: number
+import { planes } from './lab'
+import { modules, pilot, stock, type Profile } from './workshop'
+
+const count = z.int().nonnegative()
+const controls = z.strictObject({
+  hand: z.enum(['left', 'right']),
+  gain: z.literal([0.75, 1, 1.25]),
+  reduce: z.boolean(),
+  button: z.boolean().optional(),
+  autoBomb: z.boolean().optional(),
+  difficulty: z.enum(['Standard', 'Cadet']).optional(),
+  volume: count.max(100).optional(),
+})
+export type Controls = z.infer<typeof controls>
+const score = z.strictObject({
+  best: count,
+  mantaBest: count.optional(),
+  needleBest: count.optional(),
+  atlasBest: count.optional(),
+  medals: z
+    .array(z.enum(['Clear', 'Rescue', 'Untouched']))
+    .max(3)
+    .refine(
+      (m) => new Set(m).size === m.length && (!m.length || m.includes('Clear')),
+    ),
+})
+const leg = z.strictObject({ Standard: score, Cadet: score })
+const legacy = z.strictObject({
+  exp: count,
+  pilots: count,
+  atolls: leg,
+  routes: z.record(z.string().regex(/^[2-6]$/), leg).optional(),
+})
+const rank = count.max(3)
+const profile = legacy
+  .extend({
+    scrap: count,
+    ranks: z.strictObject({ Magnet: rank, Plating: rank, Capacitor: rank }),
+    fitted: z.enum(modules).nullable(),
+    callsign: count.max(10),
+  })
+  .refine((p) => {
+    const level = pilot(p.exp).level
+    return (
+      (!p.fitted || p.ranks[p.fitted] > 0) &&
+      p.callsign * 5 <= level &&
+      modules.every((name, i) => !p.ranks[name] || level >= i + 2)
+    )
+  })
+const transfer = z
+  .strictObject({
+    game: z.literal('Stormwing'),
+    version: z.literal(3),
+    log: profile,
+    controls,
+    plane: z.enum(planes),
+    route: count.min(1).max(6),
+  })
+  .refine(
+    (p) =>
+      available(p.log, p.plane) &&
+      (p.route === 1 || unlocked(p.log, p.route - 1)),
+  )
+export type Transfer = Omit<z.infer<typeof transfer>, 'log'> & { log: Profile }
+export function parseTransfer(json: string) {
+  if (json.length > 64000) throw Error('Oversized save')
+  return transfer.parse(JSON.parse(json))
 }
 
 const key = 'controls:v1'
+const current = 'logbook:v3'
+const previous = current + ':previous'
+const old = 'logbook:v2'
+const modes = ['Standard', 'Cadet'] as const
+const scores = modes.map((m) => 'sunlit-atolls:kestrel:' + m + ':v1')
 const db = new Promise<IDBDatabase>((resolve, reject) => {
   const open = indexedDB.open('stormwing')
   open.onupgradeneeded = () => open.result.createObjectStore('snapshots')
@@ -19,36 +83,164 @@ const db = new Promise<IDBDatabase>((resolve, reject) => {
   open.onerror = () => reject(open.error)
 })
 
-export async function readControls() {
-  const store = (await db).transaction('snapshots').objectStore('snapshots')
-  return new Promise<Controls | undefined>((resolve, reject) => {
-    const request = store.get(key)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+// Issue reads together, then stage all writes synchronously in the final
+// success callback. Safari may close an idle transaction across an await.
+async function transaction<T>(
+  keys: string[],
+  apply: (store: IDBObjectStore, ...values: unknown[]) => T,
+) {
+  const tx = (await db).transaction('snapshots', 'readwrite')
+  const store = tx.objectStore('snapshots')
+  return new Promise<T>((resolve, reject) => {
+    let result: T
+    const reads = keys.map((k) => store.get(k))
+    reads[reads.length - 1].onsuccess = () => {
+      try {
+        result = apply(store, ...reads.map((r) => r.result))
+      } catch (error) {
+        tx.abort()
+        reject(error)
+      }
+    }
+    tx.oncomplete = () => resolve(result)
+    tx.onabort = () => reject(tx.error ?? Error('Interrupted save'))
+  })
+}
+export function readControls() {
+  return transaction(
+    [key, key + ':previous'],
+    (_, a, b) => controls.safeParse(a).data ?? controls.safeParse(b).data,
+  )
+}
+export function saveControls(value: Controls) {
+  return transaction([key], (store, a) => {
+    if (controls.safeParse(a).success) store.put(a, key + ':previous')
+    store.put(controls.parse(value), key)
+  })
+}
+type Checkpoint = ReturnType<Flight['checkpoint']>
+type Run = {
+  id: string
+  revision: number
+  sectors: number
+  rescued: number
+  checkpoint?: Checkpoint
+}
+type Save = { version: 3; log: Profile; run?: Run }
+const runHeader = z.strictObject({
+  id: z.string().min(1),
+  revision: count,
+  sectors: count.max(4),
+  rescued: count.max(3),
+  checkpoint: z
+    .custom<Checkpoint>((v) => {
+      const c = v as Checkpoint
+      return (
+        !!c?.state &&
+        c.state.tick > 0 &&
+        c.state.tick % 1800 === 0 &&
+        c.state.tick <= 14400 &&
+        c.state.lessons instanceof Set &&
+        Array.isArray(c.build?.hand) &&
+        Array.isArray(c.shots) &&
+        Array.isArray(c.hostile)
+      )
+    })
+    .optional(),
+})
+const snapshot = z.strictObject({
+  version: z.literal(3),
+  log: profile,
+  run: runHeader.optional(),
+})
+function readSnapshot(a: unknown, b: unknown): Save | undefined {
+  if (a === undefined && b === undefined) return
+  // A newer format must never be overwritten by an old offline tab.
+  if ((a as Save)?.version > 3) throw Error('Newer save')
+  return snapshot.safeParse(a).data ?? snapshot.parse(b)
+}
+export function readSave() {
+  return transaction(
+    [current, previous, old, old + ':previous', ...scores],
+    (store, a, b, v2, backup, ...bests): Save => {
+      const saved = readSnapshot(a, b)
+      if (saved) {
+        if (!snapshot.safeParse(a).success) store.put(saved, current)
+        return saved
+      }
+      const log: Profile = {
+        ...stock(),
+        ...(v2 === undefined && backup === undefined
+          ? freshLog()
+          : (legacy.safeParse(v2).data ?? legacy.parse(backup))),
+      }
+      modes.forEach((m, i) => {
+        const best = count.safeParse(bests[i]).data
+        if (best !== undefined)
+          log.atolls[m].best = Math.max(log.atolls[m].best, best)
+      })
+      const initial: Save = { version: 3, log }
+      // Preserve the original slots and a migrated fallback before first use.
+      if (
+        v2 !== undefined ||
+        backup !== undefined ||
+        bests.some((v) => v !== undefined)
+      ) {
+        store.put(initial, previous)
+        store.put(initial, current)
+      }
+      return initial
+    },
+  )
+}
+function change<T>(apply: (s: Save, store: IDBObjectStore) => T) {
+  return transaction([current, previous], (store, a, b) => {
+    const saved = readSnapshot(a, b) ?? {
+      version: 3,
+      log: { ...freshLog(), ...stock() },
+    }
+    store.put(saved, previous)
+    const result = apply(saved, store)
+    store.put(snapshot.parse(saved), current)
+    return result
+  })
+}
+export function editProfile(edit: (p: Profile) => void) {
+  return change((s) => {
+    edit(s.log)
+    return s.log
+  })
+}
+export function replaceSave(data: Transfer) {
+  const incoming = transfer.parse(data)
+  return transaction([current, previous, key], (store, a, b, prefs) => {
+    const before = readSnapshot(a, b) ?? {
+      version: 3,
+      log: { ...freshLog(), ...stock() },
+    }
+    store.put(before, previous)
+    store.put({ save: before, controls: prefs }, current + ':before-import')
+    if (controls.safeParse(prefs).success) store.put(prefs, key + ':previous')
+    store.put(incoming.controls, key)
+    store.put({ version: 3, log: incoming.log }, current)
   })
 }
 
-export async function saveControls(controls: Controls) {
-  const store = (await db)
-    .transaction('snapshots', 'readwrite')
-    .objectStore('snapshots')
-  const current = store.get(key)
-  current.onsuccess = () => {
-    if (current.result) store.put(current.result, key + ':previous')
-    store.put(controls, key)
-  }
-}
-
-const logKey = 'logbook:v2'
-type Receipt = ReturnType<typeof report> & { goal: string; log: Logbook }
 export class FlightRecord {
-  private paid = 0
-  private rescued = 0
-  private finished = false
-  private pending = Promise.resolve()
-  save(f: Flight, final = false) {
-    // Capture at the break. Never read a moving simulation inside an IDB callback.
-    const snapshot = {
+  private id: string
+  private revision: number
+  constructor(run?: Run) {
+    this.id = run?.id ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+    this.revision = run?.revision ?? 0
+  }
+  begin() {
+    return change((s) => {
+      s.run = { id: this.id, revision: 0, sectors: 0, rescued: 0 }
+    })
+  }
+  save(f: Flight, final = false, exit = false) {
+    if (f.range) return Promise.reject(Error('Range has no rewards'))
+    const stats = {
       route: f.route,
       plane: f.plane,
       difficulty: f.difficulty,
@@ -58,60 +250,32 @@ export class FlightRecord {
       cleared: f.cleared,
       rescued: f.rescued,
     }
-    const result = this.pending.then(() => this.commit(snapshot, final))
-    this.pending = result.then(
-      () => {},
-      () => {},
-    )
-    return result
-  }
-  private async commit(f: Parameters<typeof report>[0], final: boolean) {
-    if (this.finished) throw new Error('Flight already recorded')
-    const tx = (await db).transaction('snapshots', 'readwrite')
-    const store = tx.objectStore('snapshots')
-    return new Promise<Receipt>((resolve, reject) => {
-      const old = store.get('sunlit-atolls:kestrel:' + f.difficulty + ':v1')
-      const request = store.get(logKey)
-      let receipt: Receipt
-      request.onsuccess = () => {
-        const log: Logbook = request.result ?? freshLog()
-        if (request.result) store.put(log, logKey + ':previous')
-        const route = log.atolls[f.difficulty]
-        if (Number.isSafeInteger(old.result))
-          route.best = Math.max(route.best, old.result)
-        const stats = report(f, log, final)
-        log.exp += stats.exp - this.paid
-        log.pilots += f.rescued - this.rescued
-        receipt = { ...stats, goal: nextGoal(log), log }
-        store.put(log, logKey)
-      }
-      tx.oncomplete = () => {
-        this.paid = receipt.exp
-        this.rescued = f.rescued
-        this.finished = final
-        resolve(receipt)
-      }
-      tx.onabort = () => reject(tx.error)
+    const checkpoint =
+      !final && !exit && f.tick > 0 && f.tick <= 14400 && f.tick % 1800 === 0
+        ? f.checkpoint()
+        : undefined
+
+    return change((s) => {
+      const r = s.run
+      if (!r || r.id !== this.id || r.revision !== this.revision)
+        throw Error('Stale flight')
+      const result = report(stats, s.log, final)
+      // A failed checkpoint followed by a successful background save can
+      // leave the last playable break behind the paid sector.
+      const sectors = Math.min(4, Math.floor(stats.tick / 3600))
+      const paid = Math.min(sectors, r.sectors)
+      s.log.exp += result.exp - 50 * paid
+      s.log.scrap += result.scrap - 10 * paid
+      s.log.pilots += Math.max(0, stats.rescued - r.rescued)
+      r.rescued = Math.max(stats.rescued, r.rescued)
+      r.sectors = Math.max(sectors, r.sectors)
+      r.revision++
+      if (checkpoint) r.checkpoint = checkpoint
+      if (final || exit) delete s.run
+      return { ...result, goal: nextGoal(s.log), log: s.log }
+    }).then((result) => {
+      this.revision++
+      return result
     })
   }
-}
-
-export async function readLog() {
-  const store = (await db).transaction('snapshots').objectStore('snapshots')
-  return new Promise<Logbook>((resolve, reject) => {
-    const modes = ['Standard', 'Cadet'] as const
-    const old = modes.map((mode) =>
-      store.get('sunlit-atolls:kestrel:' + mode + ':v1'),
-    )
-    const request = store.get(logKey)
-    request.onsuccess = () => {
-      const log: Logbook = request.result ?? freshLog()
-      modes.forEach((mode, i) => {
-        if (Number.isSafeInteger(old[i].result))
-          log.atolls[mode].best = Math.max(log.atolls[mode].best, old[i].result)
-      })
-      resolve(log)
-    }
-    request.onerror = () => reject(request.error)
-  })
 }

@@ -1,3 +1,4 @@
+import { pilot, callsigns, modules } from './workshop'
 import type { Difficulty, Flight } from './flight'
 
 import type { Plane } from './lab'
@@ -61,20 +62,17 @@ export function nextGoal(log: Logbook) {
       label: 'Atlas · Clear route 6',
       progress: [1, 2, 3, 4, 5].filter((i) => unlocked(log, i)).length / 6,
     })
-  let threshold = 0
-  for (let level = 1; level < 50; level++) {
-    const cost = 200 + 10 * level
-    threshold += cost
-    if (log.exp < threshold) {
-      const name =
-        ['', 'Magnet', 'Plating', 'Capacitor'][level] ??
-        'Pilot Lv' + (level + 1)
-      goals.push({
-        label: name + ' · ' + (threshold - log.exp) + ' EXP left',
-        progress: 1 - (threshold - log.exp) / cost,
-      })
-      break
-    }
+  const { level, progress, cost } = pilot(log.exp)
+  if (cost) {
+    const name =
+      modules[level - 1] ??
+      ((level + 1) % 5 === 0
+        ? callsigns[(level + 1) / 5]
+        : 'Pilot Lv' + (level + 1))
+    goals.push({
+      label: name + ' · ' + (cost - progress) + ' EXP left',
+      progress: progress / cost,
+    })
   }
   return (
     goals.sort((a, b) => b.progress - a.progress)[0]?.label ?? 'Pilot level 50'
@@ -104,5 +102,6 @@ export function report(
   route.medals.push(...first)
   if (final) route[key] = Math.max(previous, f.score)
   const exp = 50 * sectors + (final && f.cleared ? 100 : 0) + 100 * first.length
-  return { previous, best: route[key] ?? 0, first, exp }
+  const scrap = sectors * 10 + (final && f.cleared ? 20 : 0)
+  return { previous, best: route[key] ?? 0, first, exp, scrap }
 }
