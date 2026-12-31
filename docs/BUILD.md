@@ -44,3 +44,11 @@
 - Checked the production build and 23 Vitest cases. The new drop timing changed the replay, so its pre-boss sweep moved from 110 to 108 field units. Both Standard replays still rescue a pilot and defeat Petrel and Breakwater.
 - Passed all six Chromium smoke checks, including a four-group HUD limit in both orientations. See [portrait 390 × 844](shots/clarity-390x844.png), [landscape 844 × 390 with reduced motion](shots/clarity-844x390.png) and [pause help](shots/clarity-pause.png).
 - Physical iPhone 12 Safari, installed PWA play, sustained frame rate, touch latency and human balance remain unverified.
+
+## Step 5 · Build lab · 2026-12-31
+
+- Every 30 seconds through 4:00, lift your thumb, choose one of three cards and touch the pad to fly again. One free redraw per flight changes the offer when another legal hand exists. Pause to check both recipes. Match Rockets with Fuse, Arc gun with Coil, Wing guns with Gyro or Torpedo with Lens to evolve automatically at rank III.
+- Two sidearms and two parts survive hits and reset on retry. POW still drives the main gun. Repair cannot restore the untouched medal. If full hull and full slots leave only one upgrade plus damage tuning, the third choice adds 8% main gun firing rate.
+- Open **Hangar** to try either courier against a swarm, armor and a boss for 30 seconds without saving rewards. Clear Sunlit Atolls on either difficulty to equip Manta. Its fan widens with POW and focuses on the toughest target during Lightning. Existing v2 clears count, medals stay shared and best scores are separate by plane and difficulty.
+- The production build and 31 Vitest cases passed, including 1,000 seeded flights, all recipes, double evolutions and eight exact stops. Stationary invulnerable Lv1 Kestrel took 85.05 seconds against Breakwater alone and 21 seconds with evolved rockets and torpedoes, including entry and destruction.
+- Passed nine Chromium smoke tests at 390 × 844 and 844 × 390. Inspected the hangar, Manta and both card layouts. Verified thumb release, redraw, rotation, re-grip, prior clears and offline launch. Physical iPhone 12 Safari, installed PWA, sustained 60 fps, latency and human balance remain unverified.

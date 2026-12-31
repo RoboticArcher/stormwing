@@ -78,13 +78,17 @@
             </select>
           </div>
           <button class="gold" id="launch" disabled>Loading…</button>
-          <button class="settings" id="controls">
-            <svg viewBox="0 0 24 24">
-              <path d="M2 7H8M13 7H22M2 17H13M18 17H22" />
-              <circle cx="10" cy="7" r="3" />
-              <circle cx="16" cy="17" r="3" /></svg
-            >Controls
-          </button>
+          <div class="tools">
+            <button id="hangar" class="settings" disabled>
+              Hangar · Kestrel</button
+            ><button class="settings" id="controls">
+              <svg viewBox="0 0 24 24">
+                <path d="M2 7H8M13 7H22M2 17H13M18 17H22" />
+                <circle cx="10" cy="7" r="3" />
+                <circle cx="16" cy="17" r="3" /></svg
+              >Controls
+            </button>
+          </div>
         </div>
       </section>
       <dialog id="prefs">
@@ -121,6 +125,24 @@
         /></label>
         <label>Reduce motion<input type="checkbox" id="reduce" /></label>
         <form method="dialog"><button class="gold">Done</button></form>
+      </dialog>
+      <dialog id="bay">
+        <h2>Courier hangar</h2>
+        <div class="planes">
+          <button id="kestrel">
+            <img src="/kestrel.svg" alt="" />Kestrel<small
+              >Twin guns · Crossfire</small
+            >
+          </button>
+          <button id="manta">
+            <img src="/manta.svg" alt="" />Manta<small
+              >Wide fan · Focus burst</small
+            >
+          </button>
+        </div>
+        <p id="access"></p>
+        <button id="range">Firing range · 30s</button>
+        <button id="equip" class="gold">Equip</button>
       </dialog>
       <section id="flight" hidden>
         <header>
@@ -167,6 +189,7 @@
               </div>
               <p id="tactics"></p>
               <p id="rules"></p>
+              <div id="paths"></div>
             </div>
             <div id="results" hidden>
               <div id="summaryMode"></div>
@@ -188,6 +211,14 @@
           <div id="toast" role="status" hidden></div>
           <span id="hint">Drag to steer</span><i></i
           ><button id="bomb" hidden aria-label="Thunderclap">Bomb</button>
+        </div>
+      </section>
+      <section id="draft" hidden>
+        <div class="sheet">
+          <div id="pick"></div>
+          <h2 id="choose">Choose one upgrade</h2>
+          <div id="cards"></div>
+          <button id="redraw">↻ Free redraw</button>
         </div>
       </section>
     </main>

@@ -36,6 +36,13 @@ function artwork(scene: Phaser.Scene) {
   }
   // A pair of foreshortened blades. Varying the projected width shows
   // the rotation about the nose without spinning in the plane of the wings.
+  for (const name of ['seeker', 'heavy'])
+    texture(name, 24, (c) => {
+      c.scale(name === 'heavy' ? 1 : 0.75, 1)
+      shape(c, 'M0-11L6-5V3L10 8L3 6L0 11L-3 6L-10 8L-6 3V-5Z', '#38dafa', 2)
+      shape(c, 'M0-9L3-4V4H-3V-4Z', '#edffff', 0)
+      shape(c, 'M-4 3H4L0 11Z', name === 'heavy' ? '#70ffe6' : '#ffc366', 0)
+    })
   texture('prop', 32, (c) => {
     c.fillStyle = '#fffedd42'
     c.beginPath()
@@ -340,6 +347,33 @@ export class CombatView {
     }
     const g = this.lines.clear()
     const fx = this.effects.clear()
+    for (const arc of f.arcs) {
+      const steps = reduced ? 1 : 10
+      for (const [width, color] of [
+        [4, 0x078dc5],
+        [1.6, 0xcaffff],
+      ]) {
+        fx.lineStyle(width, color, 1 - (f.tick - arc.tick) / 12)
+          .beginPath()
+          .moveTo(arc.x, arc.y)
+        for (let i = 1; i <= steps; i++) {
+          const j = i === steps ? 0 : Math.sin(i * 17 + arc.tick) * 7
+          fx.lineTo(
+            arc.x + ((arc.end.x - arc.x) * i) / steps + j,
+            arc.y + ((arc.end.y - arc.y) * i) / steps - j,
+          )
+        }
+        fx.strokePath()
+      }
+    }
+    for (const blast of f.blasts) {
+      const age = (f.tick - blast.tick) / 16
+      fx.lineStyle(2, 0x87ffff, 0.85 * (1 - age)).strokeCircle(
+        blast.x,
+        blast.y,
+        blast.radius * (reduced ? 1 : Math.sqrt(age)),
+      )
+    }
     const p = f.pilot
     this.raft.setVisible(!!p)
     if (p) {

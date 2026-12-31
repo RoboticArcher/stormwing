@@ -207,3 +207,110 @@ test('keeps prior Atolls records per mode and shows the next goal on landing', a
   await page.reload()
   await expect(page.locator('#routeBest')).toContainText('765,432')
 })
+
+// Keep real touch/capture events while advancing Phaser's animation clock.
+test('draft waits for lift, survives rotation and needs a fresh grip', async ({
+  page,
+}) => {
+  test.setTimeout(90000)
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window)
+    let stamp = performance.now()
+    window.requestAnimationFrame = (cb) => frame(() => cb((stamp += 95)))
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.locator('#difficulty').selectOption('Cadet')
+  await page.locator('#launch').tap()
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 190, y: 700 }],
+  })
+  await expect(page.locator('#choose')).toHaveText('Lift thumb to choose', {
+    timeout: 70000,
+  })
+  await expect(page.locator('#cards button:disabled')).toHaveCount(3)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  })
+  await expect(page.locator('#cards button:enabled')).toHaveCount(3)
+  await page.screenshot({ path: test.info().outputPath('draft.png') })
+  const before = await page.locator('#cards').innerText()
+  await page.locator('#redraw').tap()
+  await expect(page.locator('#redraw')).toBeDisabled()
+  expect(await page.locator('#cards').innerText()).not.toBe(before)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.screenshot({ path: test.info().outputPath('draft-wide.png') })
+  await page.locator('#cards button').first().tap()
+  await expect(page.locator('#hint')).toHaveText('Touch to fly')
+  await page.locator('#pad').tap()
+  await expect(page.locator('#status')).toHaveText(/^[123]$/)
+  await expect(page.locator('#hint')).toHaveText('Drag to steer')
+  await page.locator('#pause').tap()
+  await expect(page.locator('#paths')).toContainText('I +')
+})
+
+test('try locked Manta without changing the equipped courier', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.locator('#hangar').tap()
+  await page.locator('#manta').tap()
+  await expect(page.locator('#access')).toContainText('Clear Sunlit Atolls')
+  await page.screenshot({ path: test.info().outputPath('bay.png') })
+  await page.locator('#range').tap()
+  await expect(page.locator('#toast')).toContainText('Swarm')
+  await page.screenshot({ path: test.info().outputPath('manta.png') })
+  await page.locator('#pause').tap()
+  await page.locator('#home').tap()
+  await expect(page.locator('#bay')).toBeVisible()
+  await page.locator('#equip').tap()
+  await expect(page.locator('#hangar')).toContainText('Kestrel')
+  await expect(page.locator('#routeBest')).toBeEmpty()
+})
+
+test('a prior Cadet clear unlocks Manta and keeps both plane bests', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/')
+  await expect(page.locator('#launch')).toBeEnabled()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const db = indexedDB.open('stormwing')
+        db.onsuccess = () => {
+          const tx = db.result.transaction('snapshots', 'readwrite')
+          tx.objectStore('snapshots').put(
+            {
+              exp: 400,
+              pilots: 1,
+              atolls: {
+                Standard: { best: 4321, mantaBest: 555, medals: [] },
+                Cadet: { best: 9000, medals: ['Clear'] },
+              },
+            },
+            'logbook:v2',
+          )
+          tx.oncomplete = () => {
+            db.result.close()
+            resolve()
+          }
+          tx.onabort = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await expect(page.locator('#routeBest')).toContainText('4,321')
+  await page.locator('#hangar').tap()
+  await page.locator('#manta').tap()
+  await expect(page.locator('#equip')).toBeInViewport({ ratio: 0.99 })
+  await page.locator('#equip').tap()
+  await expect(page.locator('#routeBest')).toContainText('555')
+  await page.reload()
+  await expect(page.locator('#hangar')).toContainText('Manta')
+  await expect(page.locator('#routeBest')).toContainText('555')
+})

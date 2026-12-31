@@ -1,4 +1,4 @@
-import { freshLog, report, nextGoal, type Logbook } from './records'
+import { freshLog, unlocked, report, nextGoal, type Logbook } from './records'
 import type { Flight } from './flight'
 import type { Difficulty } from './flight'
 export interface Controls {
@@ -49,6 +49,7 @@ export class FlightRecord {
   save(f: Flight, final = false) {
     // Capture at the break. Never read a moving simulation inside an IDB callback.
     const snapshot = {
+      plane: f.plane,
       difficulty: f.difficulty,
       tick: f.tick,
       score: f.score,
@@ -96,7 +97,12 @@ export class FlightRecord {
 
 export async function readRoute(difficulty: Difficulty) {
   const store = (await db).transaction('snapshots').objectStore('snapshots')
-  return new Promise<{ best: number; medals: string[] }>((resolve, reject) => {
+  return new Promise<{
+    best: number
+    medals: string[]
+    mantaBest?: number
+    unlocked: boolean
+  }>((resolve, reject) => {
     const old = store.get('sunlit-atolls:kestrel:' + difficulty + ':v1')
     const request = store.get(logKey)
     request.onsuccess = () => {
@@ -104,7 +110,7 @@ export async function readRoute(difficulty: Difficulty) {
       const route = log.atolls[difficulty]
       if (Number.isSafeInteger(old.result))
         route.best = Math.max(route.best, old.result)
-      resolve(route)
+      resolve({ ...route, unlocked: unlocked(log) })
     }
     request.onerror = () => reject(request.error)
   })

@@ -1,7 +1,7 @@
 import type { Difficulty, Flight } from './flight'
 
 export const medals = ['Clear', 'Rescue', 'Untouched']
-type Route = { best: number; medals: string[] }
+type Route = { mantaBest?: number; best: number; medals: string[] }
 export interface Logbook {
   exp: number
   pilots: number
@@ -12,10 +12,11 @@ export const freshLog = (): Logbook => ({
   pilots: 0,
   atolls: { Standard: { best: 0, medals: [] }, Cadet: { best: 0, medals: [] } },
 })
+export function unlocked(log: Logbook) {
+  return Object.values(log.atolls).some((r) => r.medals.includes('Clear'))
+}
 export function nextGoal(log: Logbook) {
-  const clear = Object.values(log.atolls).some((r) =>
-    r.medals.includes('Clear'),
-  )
+  const clear = unlocked(log)
   const goals: { label: string; progress: number }[] = []
   if (!clear) goals.push({ label: 'Manta · Clear Sunlit Atolls', progress: 0 })
   if (log.pilots < 6)
@@ -45,18 +46,19 @@ export function nextGoal(log: Logbook) {
 export function report(
   f: Pick<
     Flight,
-    'difficulty' | 'tick' | 'score' | 'cleared' | 'medals' | 'rescued'
+    'plane' | 'difficulty' | 'tick' | 'score' | 'cleared' | 'medals' | 'rescued'
   >,
   log: Logbook,
   final: boolean,
 ) {
   const route = log.atolls[f.difficulty]
-  const previous = route.best
+  const key = f.plane === 'Manta' ? 'mantaBest' : 'best'
+  const previous = route[key] ?? 0
   const sectors = Math.min(4, Math.floor(f.tick / 3600))
   const earned = final ? f.medals : []
   const first = earned.filter((m) => !route.medals.includes(m))
   route.medals.push(...first)
-  if (final) route.best = Math.max(route.best, f.score)
+  if (final) route[key] = Math.max(previous, f.score)
   const exp = 50 * sectors + (final && f.cleared ? 100 : 0) + 100 * first.length
-  return { previous, best: route.best, first, exp }
+  return { previous, best: route[key] ?? 0, first, exp }
 }

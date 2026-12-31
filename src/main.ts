@@ -1,3 +1,5 @@
+import { cardFace, paths } from './cards'
+import type { Plane } from './lab'
 import { medals } from './records'
 import { legs } from './atolls'
 import { CombatView } from './combat'
@@ -41,7 +43,7 @@ function teach() {
     toastEnd = noticeEnd
     show('toast', sim.notice)
   }
-  if (sim.tick >= toastEnd) {
+  if (!sim.range && sim.tick >= toastEnd) {
     for (const lesson of sim.lessons) {
       sim.lessons.delete(lesson)
       const key = 'stormwing:lesson:v1:' + lesson
@@ -99,6 +101,7 @@ function settle() {
 }
 let banked = 0
 function bankProgress() {
+  if (sim.range) return
   if (sim.cleared) {
     settle()
     return
@@ -108,7 +111,9 @@ function bankProgress() {
     record.save(sim).catch(() => console.warn('Could not bank sector'))
   }
 }
-let mode: 'title' | 'flying' | 'paused' | 'countdown' | 'results' = 'title'
+let mode:
+  'title' | 'draft' | 'ready' | 'flying' | 'paused' | 'countdown' | 'results' =
+  'title'
 let countdown = 0
 let contact:
   | {
@@ -128,10 +133,62 @@ function applyControls() {
   document.body.classList.toggle('still', still())
 }
 
+let equipped: Plane = 'Kestrel'
+let preview: Plane = 'Kestrel'
+let unlocked = false
+const bay = element('bay') as HTMLDialogElement
+const equip = element('equip') as HTMLButtonElement
+function inspect(plane: Plane) {
+  preview = plane
+  const locked = plane === 'Manta' && !unlocked
+  for (const id of ['kestrel', 'manta'])
+    element(id).setAttribute('aria-pressed', String(id === plane.toLowerCase()))
+  show(
+    'access',
+    locked
+      ? 'Clear Sunlit Atolls to equip Manta.'
+      : plane === 'Manta'
+        ? 'Fly close. Lightning focuses the fan.'
+        : 'Lightning adds piercing crossfire.',
+  )
+  show('equip', locked ? 'Back' : 'Equip ' + plane)
+}
+function hangar() {
+  inspect(preview)
+  bay.showModal()
+}
+element('hangar').onclick = () => {
+  preview = equipped
+  hangar()
+}
+element('kestrel').onclick = () => inspect('Kestrel')
+element('manta').onclick = () => inspect('Manta')
+equip.onclick = () => {
+  if (preview === 'Kestrel' || unlocked) {
+    equipped = preview
+    try {
+      localStorage.setItem('stormwing:plane:v1', equipped)
+    } catch {}
+    routeInfo()
+  }
+  bay.close()
+}
 function routeInfo() {
   const selected = difficulty.value === 'Cadet' ? 'Cadet' : 'Standard'
   readRoute(selected)
-    .then(({ best, medals }) => {
+    .then((route) => {
+      unlocked = route.unlocked
+      try {
+        if (unlocked && localStorage.getItem('stormwing:plane:v1') === 'Manta')
+          equipped = 'Manta'
+      } catch {}
+      if (bay.open) inspect(preview)
+      show('hangar', 'Hangar · ' + equipped)
+      const hero = document.querySelector<HTMLImageElement>('.hero img')!
+      hero.src = equipped === 'Manta' ? '/manta.svg' : '/kestrel-poster.svg'
+      hero.alt = equipped + ' courier plane'
+      const { medals } = route
+      const best = equipped === 'Manta' ? route.mantaBest : route.best
       if (difficulty.value !== selected) return
       show(
         'routeBest',
@@ -184,8 +241,68 @@ function release() {
   contact = undefined
   pad.classList.remove('active')
 }
+let interruptedDraft = false
+const draft = element('draft')
+const redraw = element('redraw') as HTMLButtonElement
+function deal() {
+  mode = 'draft'
+  sound.stop()
+  toast.hidden = true
+  const b = sim.build
+  show('pick', 'Flight upgrade   /   ' + (b.picks + 1) + ' of 8')
+  show(
+    'choose',
+    contact
+      ? 'Lift thumb to choose'
+      : b.picks
+        ? 'Choose one upgrade'
+        : 'Choose a sidearm',
+  )
+  element('cards').replaceChildren(
+    ...b.hand.map((card) => {
+      const button = document.createElement('button')
+      button.innerHTML = cardFace(b, card)
+      button.disabled = !!contact
+      button.className = b.conflict(card)
+        ? 'warning'
+        : b.evolves(card)
+          ? 'evolve'
+          : ''
+      button.onclick = () => {
+        if (contact || mode !== 'draft') return
+        sim.choose(card)
+        draft.hidden = true
+        mode = 'ready'
+        show('hint', 'Touch to fly')
+        instruments()
+      }
+      return button
+    }),
+  )
+  redraw.disabled = !!contact || !b.canRedraw
+  show(
+    'redraw',
+    b.redrawn
+      ? 'Redraw used'
+      : b.canRedraw
+        ? '↻ Free redraw'
+        : 'Only legal hand',
+  )
+  draft.hidden = false
+}
+redraw.onclick = () => {
+  sim.build.deal(sim.hull < sim.maxHull)
+  deal()
+}
 function pause() {
+  if (mode === 'draft') {
+    interruptedDraft = true
+    release()
+    deal()
+    return
+  }
   if (mode === 'title' || mode === 'results') return
+  show('home', sim.range ? 'Back to hangar' : 'Return to title')
   sound.stop()
   release()
   mode = 'paused'
@@ -194,13 +311,16 @@ function pause() {
   element('status').textContent = 'Paused'
   show(
     'mission',
-    (sim.boss ? 'Breakwater' : 'Sunlit Atolls') + ' · ' + sim.difficulty,
+    sim.range
+      ? 'Firing range · ' + sim.plane
+      : (sim.boss ? 'Breakwater' : 'Sunlit Atolls') + ' · ' + sim.difficulty,
   )
   toast.hidden = true
-  const seconds = Math.ceil((DURATION - sim.tick) / 60)
+  const seconds = Math.ceil(((sim.range ? 1800 : DURATION) - sim.tick) / 60)
   show('clock', seconds < 0 ? '+' + clock(-seconds) : clock(seconds))
-  show('sector', legs[sim.leg])
-  show('rescued', 'Pilots ' + sim.rescued + '/3')
+  show('paths', paths(sim.build))
+  show('sector', sim.range ? 'Range' : legs[sim.leg])
+  show('rescued', sim.range ? 'No rewards' : 'Pilots ' + sim.rescued + '/3')
   show(
     'bombHelp',
     trigger.value === 'button'
@@ -209,16 +329,20 @@ function pause() {
   )
   show(
     'tactics',
-    sim.boss
-      ? 'Break a side gun. Hit the exposed core.'
-      : 'Dodge red lines. Hold in SOS rings to rescue.',
+    sim.range
+      ? 'Targets do not fire back.'
+      : sim.boss
+        ? 'Break a side gun. Hit the exposed core.'
+        : 'Dodge red lines. Hold in SOS rings to rescue.',
   )
   show(
     'rules',
-    sim.difficulty === 'Cadet'
-      ? 'Five hull · 25% slower rounds · Auto bombs ' +
+    sim.range
+      ? 'Swarm · Armor · Boss'
+      : sim.difficulty === 'Cadet'
+        ? 'Five hull · 25% slower rounds · Auto bombs ' +
           (sim.autoBomb ? 'on' : 'off')
-      : 'Three hull · Chain kills within 2.5 seconds',
+        : 'Three hull · Chain kills within 2.5 seconds',
   )
   element('brief').hidden = false
   element('home').hidden = false
@@ -248,7 +372,7 @@ function finish() {
   show('best', 'Saving best…')
   show('goal', '')
   show('award', '')
-  show('summaryMode', 'Sunlit Atolls · Kestrel · ' + sim.difficulty)
+  show('summaryMode', 'Sunlit Atolls · ' + sim.plane + ' · ' + sim.difficulty)
   const d = sim.dodge
   show(
     'dodge',
@@ -315,13 +439,24 @@ function finish() {
           ? ' · +' + fmt(run.medals.length * 2000) + ' medal points'
           : ''),
     )
-    show('goal', 'Next unlock · ' + goal)
+    show(
+      'goal',
+      first.includes('Clear') && !unlocked
+        ? 'Manta unlocked · Visit Hangar'
+        : 'Next unlock · ' + goal,
+    )
     medals.forEach((m, i) =>
       badges[i].classList.toggle('first', first.includes(m)),
     )
   })
 }
-launch.onclick = element('retry').onclick = () => {
+launch.onclick = element('retry').onclick = () => start(false)
+element('range').onclick = () => {
+  bay.close()
+  start(true)
+}
+function start(range: boolean) {
+  interruptedDraft = false
   sound.start(+volume.value / 100)
   element('results').hidden = true
   bomb.hidden = trigger.value !== 'button'
@@ -331,15 +466,19 @@ launch.onclick = element('retry').onclick = () => {
   sim = new Flight(
     difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
     auto.checked,
+    range ? preview : equipped,
+    crypto.getRandomValues(new Uint32Array(1))[0],
+    range,
   )
   mode = 'flying'
   toastEnd = noticeEnd = 0
   toast.hidden = true
-  sim.lessons.add(
-    trigger.value === 'button'
-      ? 'Tap Bomb to clear bullets'
-      : 'Tap the pad: bomb',
-  )
+  if (!range)
+    sim.lessons.add(
+      trigger.value === 'button'
+        ? 'Tap Bomb to clear bullets'
+        : 'Tap the pad: bomb',
+    )
   instruments()
   title.hidden = true
   overlay.hidden = true
@@ -347,13 +486,16 @@ launch.onclick = element('retry').onclick = () => {
   element('hint').textContent = 'Drag to steer'
   navigator.storage?.persist?.().catch(() => {})
 }
-element('home').onclick = () => {
+element('home').onclick = home
+function home() {
+  release()
   sound.stop()
   mode = 'title'
   flight.hidden = true
   title.hidden = false
   routeInfo()
   activateUpdate()
+  if (sim.range) hangar()
 }
 
 function feedback(x: number, y: number) {
@@ -369,6 +511,7 @@ pad.onpointerdown = (e) => {
   if (
     e.pointerType !== 'touch' ||
     contact ||
+    mode === 'draft' ||
     mode === 'title' ||
     mode === 'results'
   )
@@ -385,7 +528,14 @@ pad.onpointerdown = (e) => {
   }
   pad.classList.add('active')
   feedback(e.offsetX, e.offsetY)
-  if (mode === 'paused') {
+  if (mode === 'ready' && !interruptedDraft) {
+    mode = 'flying'
+    sound.start(+volume.value / 100)
+    show('hint', 'Drag to steer')
+  }
+  if (mode === 'paused' || mode === 'ready') {
+    interruptedDraft = false
+    overlay.hidden = false
     sound.start(+volume.value / 100)
     mode = 'countdown'
     countdown = 3000
@@ -395,7 +545,7 @@ pad.onpointerdown = (e) => {
   }
 }
 pad.onpointermove = (e) => {
-  if (contact?.id !== e.pointerId) return
+  if (contact?.id !== e.pointerId || mode === 'draft') return
   const rect = pad.getBoundingClientRect()
   const x = clamp(e.clientX, rect.left, rect.right)
   const y = clamp(e.clientY, rect.top, rect.bottom)
@@ -432,6 +582,7 @@ pad.onpointerup = (e) => {
   )
     sim.thunderclap()
   release()
+  if (mode === 'draft') deal()
 }
 pad.onpointercancel = pad.onlostpointercapture = (e) => {
   if (contact?.id === e.pointerId) pause()
@@ -458,6 +609,7 @@ class Sky extends Phaser.Scene {
   private previousX = 180
 
   preload() {
+    this.load.svg('manta', '/manta.svg')
     this.load.svg('kestrel', '/kestrel.svg')
   }
 
@@ -503,12 +655,21 @@ class Sky extends Phaser.Scene {
       .setStrokeStyle(1.5, 0x07182e)
     launch.textContent = 'Launch'
     launch.disabled = false
+    ;(element('hangar') as HTMLButtonElement).disabled = false
   }
 
   private contrails(reduced: boolean) {
     const g = this.trail.clear()
     if (this.lastFlight !== sim) {
       this.lastFlight = sim
+      const manta = sim.plane === 'Manta'
+      this.prop.setVisible(!manta)
+      this.plane
+        .setTexture(sim.plane.toLowerCase())
+        .setDisplaySize(manta ? 57 : 48, manta ? 57 : 48)
+      this.shadow
+        .setTexture(sim.plane.toLowerCase())
+        .setDisplaySize(manta ? 54 : 44, manta ? 54 : 44)
       this.previousX = sim.x
       for (const p of this.history) p.tick = -100
     }
@@ -575,12 +736,27 @@ class Sky extends Phaser.Scene {
       const s = shots[i]
       const sprite = this.bullets[i]
       if (s.active !== sprite.visible) sprite.setVisible(s.active)
-      if (s.active)
+      if (s.active) {
+        const key =
+          s.kind === 'Rockets'
+            ? 'seeker'
+            : s.kind === 'Torpedo'
+              ? 'heavy'
+              : 'tracer'
+        if (sprite.texture.key !== key) sprite.setTexture(key)
         sprite
           .setPosition(s.x, s.y)
-          .setDisplaySize(s.r * 2.3, s.pierce ? 24 : 17)
-          .setRotation(Math.atan2(s.vx, 8))
+          .setDisplaySize(
+            s.r * 2.3,
+            s.kind === 'Wing guns' || s.kind === 'fragment'
+              ? 10
+              : s.pierce
+                ? 24
+                : 17,
+          )
+          .setRotation(Math.atan2(s.vx, -s.vy))
           .setAlpha(s.pierce ? 1 : 0.86)
+      }
     }
     for (let i = 0; i < 2; i++)
       this.flash[i]
@@ -589,8 +765,15 @@ class Sky extends Phaser.Scene {
           x + 22 * i - 11 + 14 * Math.sin(roll),
           y - 15 + (22 * i - 11) * Math.sin(roll),
         )
-    if (sim.done) finish()
-    else bankProgress()
+    if (sim.range)
+      show('hint', 'Range · ' + Math.ceil((1800 - tick) / 60) + 's')
+    if (sim.done) {
+      if (sim.range) home()
+      else finish()
+    } else {
+      bankProgress()
+      if (sim.build.hand.length) deal()
+    }
   }
 }
 
