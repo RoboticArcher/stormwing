@@ -10,6 +10,15 @@ export const routes = [
   { name: 'Frost Sound', boss: 'Shiver', hp: 830 },
   { name: 'Prism Fjord', boss: 'Halo', hp: 1020 },
   { name: 'Aurora Strait', boss: 'Glacier', hp: 1680 },
+  { name: 'Squall Line', boss: 'Scythe', hp: 980 },
+  { name: 'Black Spire', boss: 'Dynamo', hp: 1140 },
+  { name: 'Eye of the Storm', boss: 'Weather Crown', hp: 1800 },
+]
+export const stormLegs = [
+  'Rain Shadow',
+  'Thunderheads',
+  'Wall Cloud',
+  'The Eyewall',
 ]
 export const polarLegs = [
   'Blue Shelf',
@@ -186,6 +195,56 @@ const formations: Record<string, Order[]> = {
     [20, 'rotor', 180],
     [23, 'right', 112],
   ],
+  squall: [
+    [0, 'sweeper', 98],
+    [5, 'v', 230],
+    [7, 'layer', 115],
+    [10, 'supply', 248],
+    [12, 'sweeper', 265],
+    [15, 'trio', 95],
+    [18, 'rotor', 180],
+    [22, 'v', 132],
+  ],
+  gale: [
+    [0, 'pair', 240],
+    [2, 'left', 114],
+    [5, 'sweeper', 115],
+    [7, 'trio', 255],
+    [10, 'supply', 180],
+    [12, 'train', 50],
+    [14, 'v', 240],
+    [17, 'rotor', 108],
+    [19, 'sweeper', 240],
+    [22, 'right', 124],
+  ],
+  spire: [
+    [0, 'sweeper', 262],
+    [1, 'layer', 95],
+    [4, 'v', 180],
+    [6, 'pair', 110],
+    [8, 'sniper', 264],
+    [10, 'supply', 90],
+    [12, 'rotor', 245],
+    [14, 'trio', 96, 260],
+    [17, 'sweeper', 96],
+    [18, 'barge', 265],
+    [21, 'v', 180],
+    [23, 'trio', 100],
+  ],
+  vortex: [
+    [0, 'train', 305],
+    [1, 'rotor', 94],
+    [4, 'v', 180],
+    [6, 'sweeper', 95],
+    [7, 'pair', 262],
+    [10, 'supply', 175],
+    [12, 'layer', 115, 245],
+    [14, 'left', 238],
+    [16, 'sniper', 80],
+    [18, 'sweeper', 265],
+    [20, 'trio', 98, 265],
+    [23, 'v', 180],
+  ],
   petrel: [
     [0, 'supply', 180],
     [1, 'trio', 85, 275],
@@ -203,6 +262,9 @@ const scripts = [
   'floe prism floe petrel prism tide floe prism',
   'prism ice prism petrel drift ice prism drift',
   'ice drift prism petrel ice drift ice drift',
+  'squall gale squall petrel drift gale squall gale',
+  'gale spire ice petrel spire gale express spire',
+  'spire vortex gale petrel vortex spire gale vortex',
 ]
 export const schedules = [
   waves,
@@ -227,3 +289,15 @@ export const schedules = [
     }),
   ),
 ]
+
+// Ace adds a crossing wing to the first formation of each sector.
+export const aceSchedules = schedules.map((waves) =>
+  [
+    ...waves,
+    ...[0, 1, 2, 3].map((i) => ({
+      tick: i * 3600 + 135,
+      pattern: i % 2 ? ('left' as const) : ('right' as const),
+      x: i % 2 ? 245 : 115,
+    })),
+  ].sort((a, b) => a.tick - b.tick),
+)

@@ -27,7 +27,7 @@ export class Breakwater {
     this.maxHp = this.hp = spec.hp
     this.rail = route >= 4 && route <= 6
     if (this.rail) this.guns = [turret(180)]
-    if (route === 2 || route === 5 || this.polar) this.guns = []
+    if (route === 10 || route === 2 || route === 5 || this.polar) this.guns = []
   }
   age = 0
   flash = 0
@@ -37,7 +37,13 @@ export class Breakwater {
   phaseTick = 0
   wreck = 0
   get polar() {
-    return this.route >= 7
+    return this.route >= 7 && this.route <= 9
+  }
+  get storm() {
+    return this.route >= 10
+  }
+  get sealed() {
+    return this.storm && this.guns.some((g) => g.hp > 0)
   }
   get cycle() {
     return Math.max(0, this.age - ENTRY) % 480

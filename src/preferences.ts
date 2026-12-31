@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { freshLog, report, nextGoal, available, unlocked } from './records'
 import type { Flight } from './flight'
-import { planes } from './lab'
+import { planes, weapons } from './lab'
 import { modules, pilot, stock, type Profile } from './workshop'
 
 const count = z.int().nonnegative()
@@ -11,7 +11,9 @@ const controls = z.strictObject({
   reduce: z.boolean(),
   button: z.boolean().optional(),
   autoBomb: z.boolean().optional(),
-  difficulty: z.enum(['Standard', 'Cadet']).optional(),
+  difficulty: z.enum(['Standard', 'Cadet', 'Ace']).optional(),
+  music: count.max(100).optional(),
+  contrast: z.boolean().optional(),
   volume: count.max(100).optional(),
 })
 export type Controls = z.infer<typeof controls>
@@ -27,16 +29,33 @@ const score = z.strictObject({
       (m) => new Set(m).size === m.length && (!m.length || m.includes('Clear')),
     ),
 })
-const leg = z.strictObject({ Standard: score, Cadet: score })
+const leg = z.strictObject({
+  Standard: score,
+  Cadet: score,
+  Ace: score.default(() => ({ best: 0, medals: [] })),
+})
 const legacy = z.strictObject({
   exp: count,
   pilots: count,
   atolls: leg,
-  routes: z.record(z.string().regex(/^[2-9]$/), leg).optional(),
+  routes: z.record(z.string().regex(/^([2-9]|1[0-2])$/), leg).optional(),
 })
 const rank = count.max(3)
 const profile = legacy
   .extend({
+    seen: z
+      .record(z.string().regex(/^([1-9]|1[0-2])$/), count.min(1).max(2))
+      .optional(),
+    trophies: z
+      .strictObject({
+        grazes: count,
+        evolutions: z
+          .array(z.enum(weapons))
+          .max(4)
+          .refine((a) => new Set(a).size === a.length),
+        clean: z.boolean(),
+      })
+      .optional(),
     mastery: z
       .partialRecord(
         z.enum(planes),
@@ -75,7 +94,7 @@ const transfer = z
     log: profile,
     controls,
     plane: z.enum(planes),
-    route: count.min(1).max(9),
+    route: count.min(1).max(12),
   })
   .refine(
     (p) =>
@@ -257,7 +276,10 @@ export class FlightRecord {
     })
   }
   save(f: Flight, final = false, exit = false) {
-    if (f.range) return Promise.reject(Error('Range has no rewards'))
+    if (f.isolated)
+      return Promise.reject(
+        Error(f.range ? 'Range has no rewards' : 'Practice has no rewards'),
+      )
     const stats = {
       route: f.route,
       plane: f.plane,
@@ -267,6 +289,10 @@ export class FlightRecord {
       medals: f.medals,
       cleared: f.cleared,
       rescued: f.rescued,
+      phase: f.boss ? (f.boss.exposed ? 2 : 1) : 0,
+      grazes: f.grazes,
+      evolutions: f.build.guns.filter((w) => f.build.evolved(w)),
+      clean: f.route % 3 === 0 && f.cleared && !f.bombsUsed,
       challenge: f.outfit.rank >= 4 && f.outfit.alternate && !f.bombsUsed,
     }
     const checkpoint =
@@ -279,6 +305,20 @@ export class FlightRecord {
       if (!r || r.id !== this.id || r.revision !== this.revision)
         throw Error('Stale flight')
       const result = report(stats, s.log, final)
+      if (stats.phase) {
+        const seen = (s.log.seen ??= {})
+        seen[stats.route] = Math.max(seen[stats.route] ?? 0, stats.phase)
+      }
+      if (stats.grazes || stats.evolutions.length || stats.clean) {
+        const t = (s.log.trophies ??= {
+          grazes: 0,
+          evolutions: [],
+          clean: false,
+        })
+        t.grazes = Math.max(t.grazes, stats.grazes)
+        t.evolutions = [...new Set([...t.evolutions, ...stats.evolutions])]
+        if (final && stats.clean) t.clean = true
+      }
       // A failed checkpoint followed by a successful background save can
       // leave the last playable break behind the paid sector.
       const sectors = Math.min(4, Math.floor(stats.tick / 3600))

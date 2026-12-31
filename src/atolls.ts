@@ -15,6 +15,7 @@ export const PETREL_HP = 280
 export const cargo = ['shield', 'bomb'] as const
 export type Cargo = (typeof cargo)[number]
 export type Pattern =
+  | 'sweeper'
   | 'pair'
   | 'rotor'
   | 'barge'

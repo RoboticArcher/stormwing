@@ -653,6 +653,54 @@ export class Atolls {
       c.scale(2, 2)
       beacon(c, 0, 0)
     })
+    // A ring of golden landing lights on the weather station above the eye.
+    texture('stormport', 280, 240, (c) => {
+      const brass = gradient(
+        c.createLinearGradient(47, 0, 234, 0),
+        '#a04f3e',
+        '#fff8be',
+        '#e79041',
+        '#fff1a2',
+        '#9b513d',
+      )
+      const slate = gradient(
+        c.createLinearGradient(0, 105, 0, 189),
+        '#938bc7',
+        '#444678',
+        '#152c50',
+      )
+      oval(c, 151, 165, 103, 58, '#121d4977')
+      for (const side of [-1, 1]) {
+        c.save()
+        c.translate(140, 138)
+        c.scale(side, 1)
+        path(c, slate, 'M50 -18L110 -52L102 5L69 29Z')
+        path(c, brass, 'M66 -19L105 -45L99 -31L75 -11Z')
+        c.restore()
+      }
+      for (const dy of [15, 9, 0]) {
+        oval(c, 140, 134 + dy, 91, 49, brass)
+        oval(c, 140, 134 + dy, 87, 46, slate)
+      }
+      for (let i = 0; i < 36; i++) {
+        const a = (turn * i) / 36
+        oval(
+          c,
+          140 + 80 * Math.cos(a),
+          134 + 42 * Math.sin(a),
+          2.6,
+          1.9,
+          '#fffbc0',
+        )
+      }
+      oval(c, 140, 134, 70, 35, '#2b345c')
+      village(c, 100, 132, 0.79)
+      village(c, 175, 140, 0.86)
+      oval(c, 140, 135, 28, 16, brass)
+      c.translate(140, 124)
+      c.scale(2, 2)
+      beacon(c, 0, 0)
+    })
     texture('iceport', 280, 240, (c) => {
       floe(c, 140, 139, 82, 122)
       village(c, 126, 155, 0.86)
@@ -695,7 +743,13 @@ export class Atolls {
     }
     if (wreck)
       this.harbour.setTexture(
-        route >= 7 ? 'iceport' : this.hidden ? 'railport' : 'harbour',
+        route >= 10
+          ? 'stormport'
+          : route >= 7
+            ? 'iceport'
+            : this.hidden
+              ? 'railport'
+              : 'harbour',
       )
     const shift = route >= 4 ? 0 : (route - 1) * 390
     const t = reduced ? 0 : tick + shift

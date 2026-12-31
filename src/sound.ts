@@ -1,7 +1,9 @@
+import { soundtrack } from './score'
 import type { Flight } from './flight'
 
 // Short, enveloped Web Audio effects. No downloads or audio before a gesture.
 export class Engine {
+  private score?: ReturnType<typeof soundtrack>
   private ctx?: AudioContext
   private output?: GainNode
   private motor?: GainNode
@@ -9,7 +11,7 @@ export class Engine {
   private lastGraze = -1
   private pitch = 0
 
-  start(volume: number) {
+  start(volume: number, music: number) {
     if (!window.AudioContext) return
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext())
@@ -26,14 +28,19 @@ export class Engine {
         o.start()
       }
     }
+    if (!this.score && music) this.score = soundtrack(this.ctx)
+    this.score?.level(music)
     this.output!.gain.value = volume
     this.ctx.resume().catch(() => {})
   }
   stop() {
+    this.score?.level(0)
     if (this.ctx) this.output!.gain.value = 0
   }
   play(f: Flight) {
     const ctx = this.ctx
+    this.score?.mix(f.multiplier >= 3, !!f.boss && !f.cleared)
+    if (f.done) this.score?.level(0)
     if (!ctx || !this.output!.gain.value) return
     const t = ctx.currentTime
     this.motor!.gain.setTargetAtTime(
@@ -84,8 +91,8 @@ export class Engine {
           tone(780, 2340, 0.55, 0.07)
           break
         case 'flagship':
-          tone(80, 155, 1.7, 0.16, 'sawtooth')
-          tone(120, 230, 1.7, 0.13, 'triangle')
+          tone(73, 146, 1.7, 0.08, 'sawtooth')
+          tone(110, 220, 1.7, 0.1, 'triangle')
           break
         case 'rupture':
           tone(205, 22, 1.1, 0.26, 'sawtooth')

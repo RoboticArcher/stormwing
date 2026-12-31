@@ -27,13 +27,13 @@ const icons = [
 ]
 export function setupHangar(get: () => Transfer, set: (log: Profile) => void) {
   function tab(name: string) {
-    for (const t of ['fleet', 'master', 'shop', 'save']) {
+    for (const t of ['fleet', 'master', 'shop', 'log', 'save']) {
       el(t + 'Tab').setAttribute('aria-pressed', String(t === name))
       el(t + 'Panel').hidden = t !== name
     }
     el('bay').scrollTop = 0
   }
-  for (const t of ['fleet', 'master', 'shop', 'save'])
+  for (const t of ['fleet', 'master', 'shop', 'log', 'save'])
     el(t + 'Tab').onclick = () => tab(t)
   el('closeBay').onclick = () => (el('bay') as HTMLDialogElement).close()
   let pending = false

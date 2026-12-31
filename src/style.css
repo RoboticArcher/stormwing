@@ -636,6 +636,7 @@ header {
   font-size: clamp(15px, 4.5vw, 20px);
 }
 #difficulty {
+  width: 102px;
   height: 42px;
   color: #ffda70;
   font-size: 15px;
@@ -1089,12 +1090,12 @@ header {
 }
 #atlasMap {
   position: relative;
-  height: min(45dvh, 360px);
-  min-height: 235px;
+  height: min(67dvh, 555px);
+  min-height: 420px;
   border-radius: 10px;
   overflow: hidden;
   background:
-    linear-gradient(#0c304844, #02152b60),
+    linear-gradient(#0c304844, #02152b60 68%, #372b60dd 82%, #141b41ee),
     url(/chart.svg) center/100% 100%;
   box-shadow: inset 0 0 24px #0415268a;
 }
@@ -1111,7 +1112,7 @@ header {
   color: #9ffaff;
 }
 #atlasMap b + b {
-  top: 52%;
+  top: 26%;
   color: #ffe1a5;
 }
 #links,
@@ -1126,13 +1127,13 @@ header {
 #ports {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
   padding-top: 0;
 }
 #ports button {
   padding: 0;
   letter-spacing: 0;
-  font-size: clamp(14px, 4vw, 19px);
+  font-size: clamp(13px, 3.6vw, 17px);
   text-shadow:
     0 1px 4px #00152c,
     0 2px #00152c;
@@ -1207,8 +1208,8 @@ header {
     height: clamp(44px, 16dvh, 86px);
   }
   #atlasMap {
-    height: min(62dvh, 350px);
-    min-height: 206px;
+    height: min(67dvh, 420px);
+    min-height: 248px;
   }
   #chart h2 {
     font-size: 23px;
@@ -1219,10 +1220,10 @@ header {
     font-size: 16px;
   }
   #ports i {
-    width: 34px;
-    height: 34px;
-    line-height: 30px;
-    margin-bottom: 4px;
+    width: 29px;
+    height: 29px;
+    line-height: 25px;
+    font-size: 18px;
   }
   #closeChart {
     min-height: 40px;
@@ -1595,23 +1596,16 @@ header {
     letter-spacing: 0.4px;
   }
 }
-#atlasMap {
-  height: min(59dvh, 495px);
-  min-height: 335px;
-}
-#atlasMap b + b {
-  top: 35%;
-  color: #ffe1a5;
-}
 #atlasMap b + b + b {
-  top: 68%;
+  top: 51%;
   color: #b8ffe7;
 }
-#ports {
-  grid-template-rows: repeat(3, 1fr);
+#atlasMap b + b + b + b {
+  top: 76%;
+  color: #e8cbff;
 }
 #bay nav button {
-  font-size: clamp(13px, 3.9vw, 17px);
+  font-size: clamp(12px, 3.55vw, 16px);
   letter-spacing: 0.45px;
 }
 #masterPanel {
@@ -1708,29 +1702,102 @@ img.gilded,
   #trade {
     margin: 8px 0;
   }
-  #atlasMap {
-    height: min(66dvh, 370px);
-    min-height: 248px;
-  }
-  #ports button {
-    padding-top: 10px;
-    font-size: 15px;
-  }
-  #ports i {
-    width: 29px;
-    height: 29px;
-    line-height: 25px;
-    font-size: 18px;
-    margin-bottom: 3px;
-  }
   #atlasMap b {
     font-size: 10px;
     top: 0;
   }
-  #atlasMap b + b {
-    top: 33.33%;
+}
+#music {
+  width: 47%;
+  touch-action: auto;
+}
+#ports button:nth-child(10) {
+  grid-area: 4/3;
+}
+#ports button:nth-child(11) {
+  grid-area: 4/2;
+}
+
+#logPanel h2 {
+  margin: 14px 0 6px;
+  font-size: 21px;
+  color: #ffde88;
+}
+#trophies {
+  display: grid;
+  gap: 6px;
+}
+#trophies > div {
+  text-align: left;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 10px;
+  background: linear-gradient(100deg, #214962, #12344b);
+  border-radius: 8px;
+}
+#trophies i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #8cabc4;
+  box-shadow:
+    0 2px #031629,
+    inset 0 0 0 2px #173349;
+  border-radius: 50%;
+  color: #93bcd3;
+  font: 22px Arial;
+}
+#trophies .won i {
+  background: linear-gradient(130deg, #ffaf43, #fffaa7, #ff9830);
+  color: #82341a;
+  border-color: #ffd559;
+  box-shadow:
+    0 0 14px #ffbe4166,
+    inset 0 0 0 2px #bb611e;
+}
+#trophies strong {
+  font-size: 17px;
+}
+#trophies small,
+#practiceHint {
+  display: block;
+  color: #bcdcee;
+  font-size: 12px;
+}
+#practice {
+  width: 100%;
+  margin-top: 9px;
+}
+#near {
+  color: #b9e7ff;
+}
+@media (orientation: landscape) {
+  #ports button {
+    display: grid;
+    grid-template-columns: 36px auto;
+    grid-template-rows: 20px 16px;
+    justify-content: center;
+    align-content: center;
+    column-gap: 6px;
+    padding-top: 13px;
+    font-size: 14px;
   }
-  #atlasMap b + b + b {
-    top: 66.67%;
+  #ports i {
+    grid-area: 1/1/3/2;
+    margin: 0;
+  }
+  #ports small {
+    grid-area: 2/2;
+  }
+  #trophies,
+  #drill {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 15px;
+  }
+  #practice {
+    grid-column: span 2;
   }
 }

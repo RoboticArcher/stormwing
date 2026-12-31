@@ -357,6 +357,42 @@ function artwork(scene: Phaser.Scene) {
     c.textAlign = 'center'
     c.fillText('SOS', 0, 26)
   })
+  for (const aimed of [false, true])
+    texture(aimed ? 'bolt' : 'diamond', 20, (c) => {
+      shape(
+        c,
+        aimed ? 'M0 -9L7 -2V3L0 9L-7 3V-2Z' : 'M0 -8L8 0L0 8L-8 0Z',
+        '#fff96e',
+        3,
+      )
+      shape(
+        c,
+        aimed
+          ? 'M0 -6L4 -1L0 1L-4 -1ZM0 2L3 3L0 6L-3 3Z'
+          : 'M0 -4L4 0L0 4L-4 0Z',
+        '#210923',
+        0,
+      )
+    })
+  texture('sweeper', 74, (c) => {
+    const metal = c.createLinearGradient(0, -29, 0, 28)
+    ;['#3b3259', '#af9ade', '#ffedb8', '#9576be', '#302454'].forEach((v, i) =>
+      metal.addColorStop(i / 4, v),
+    )
+    for (const d of [1, -1]) {
+      c.save()
+      c.scale(d, 1)
+      shape(c, 'M0-15L17-12L31-27L30 3L20 17L8 11L0 20Z', metal, 2)
+      shape(c, 'M14-6L29-18L25 5L17 10Z', '#502150')
+      shape(c, 'M16-4L27-13L23 3L17 6Z', '#ff8054')
+      shape(c, 'M18-2L25-9L21 2L18 3Z', '#fff396', 0)
+      for (let j = 0; j < 3; j++) c.fillRect(9 + j * 4, -12 - j, 2, 2)
+      c.restore()
+    }
+    shape(c, 'M0-25L12-8L10 10L0 27L-10 10L-12-8Z', metal, 2)
+    shape(c, 'M0-14L7 2L0 18L-7 2Z', '#ff3349', 2)
+    shape(c, 'M0-6L4 2L0 12L-4 2Z', '#fffbc7', 0)
+  })
   texture('round', 14, (c) => {
     for (const [r, color] of [
       [6.5, ink],
@@ -382,6 +418,8 @@ function artwork(scene: Phaser.Scene) {
 }
 
 export class CombatView {
+  private lasers: Phaser.GameObjects.Graphics
+  private shade: Phaser.GameObjects.Rectangle
   private flagship: FlagshipView
   private exhaust: Phaser.GameObjects.Image[]
   private raft: Phaser.GameObjects.Image
@@ -398,6 +436,11 @@ export class CombatView {
   private active?: Flight
   constructor(scene: Phaser.Scene) {
     artwork(scene)
+    this.lasers = scene.add.graphics().setDepth(7.5)
+    this.shade = scene.add
+      .rectangle(180, 240, 360, 480, 0x020e21, 0.53)
+      .setDepth(-0.1)
+      .setVisible(false)
     this.flagship = new FlagshipView(scene)
     this.raft = scene.add
       .image(0, 0, 'raft')
@@ -439,8 +482,35 @@ export class CombatView {
     this.rounds = sprites(350, 'round', 8)
   }
 
-  draw(f: Flight, reduced: boolean) {
+  draw(f: Flight, reduced: boolean, contrast = false) {
     this.flagship.draw(f.boss, reduced)
+    this.shade.setVisible(contrast)
+    const laser = this.lasers.clear()
+    for (const { x, y, end, live } of f.beams) {
+      const dir = Math.sign(end - x)
+      laser
+        .fillStyle(0xff5063, 0.1)
+        .fillRect(Math.min(x, end), y, Math.abs(x - end), 480 - y)
+      if (live) {
+        for (const [width, color] of [
+          [14, 0x360f34],
+          [10, 0xff344e],
+          [4, 0xffffc0],
+        ])
+          laser.lineStyle(width, color).lineBetween(x, y, x, 480)
+      }
+      for (let h = y; h < 480; h += 16) {
+        laser.lineStyle(2, 0xffdf86).lineBetween(end, h, end, h + 8)
+        if (!live) laser.lineStyle(3, 0xff7065).lineBetween(x, h, x, h + 10)
+        if ((h - y) % 80 === 0 && Math.abs(x - end) > 15) {
+          const a = x + dir * 7
+          laser
+            .lineStyle(2, 0xffed92)
+            .lineBetween(a, h, a + dir * 6, h + 6)
+            .lineBetween(a + dir * 6, h + 6, a, h + 12)
+        }
+      }
+    }
     if (this.active !== f) {
       this.active = f
       this.sparks.length = 0
@@ -642,6 +712,7 @@ export class CombatView {
     for (const b of f.hostile)
       if (b.active)
         this.rounds[n++]
+          .setTexture(contrast ? (b.sniper ? 'bolt' : 'diamond') : 'round')
           .setVisible(true)
           .setPosition(b.x, b.y)
           .setScale(b.sniper ? 0.5 : 0.42)

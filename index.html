@@ -76,6 +76,7 @@
             <select id="difficulty" aria-label="Difficulty">
               <option>Standard</option>
               <option>Cadet</option>
+              <option id="ace" disabled>Ace</option>
             </select>
           </div>
           <button class="gold" id="launch" disabled>Loading…</button>
@@ -124,15 +125,24 @@
         <label
           >Cadet auto bombs<input type="checkbox" id="auto" checked
         /></label>
-        <label>Reduce motion<input type="checkbox" id="reduce" /></label>
+        <label
+          >Music<input
+            id="music"
+            type="range"
+            min="0"
+            max="100"
+            value="45" /></label
+        ><label>High contrast<input type="checkbox" id="contrast" /></label
+        ><label>Reduce motion<input type="checkbox" id="reduce" /></label>
         <form method="dialog"><button class="gold">Done</button></form>
       </dialog>
       <dialog id="chart">
         <h2>Route map <span id="lit"></span></h2>
         <div id="atlasMap">
-          <b>Sunlit Atolls</b><b>Brass Canyon</b><b>Aurora Strait</b>
+          <b>Sunlit Atolls</b><b>Brass Canyon</b><b>Aurora Strait</b
+          ><b>Eye of the Storm</b>
           <svg
-            viewBox="0 0 300 303"
+            viewBox="0 0 300 404"
             preserveAspectRatio="none"
             id="links"
           ></svg>
@@ -150,7 +160,7 @@
         <nav>
           <button id="fleetTab">Aircraft</button
           ><button id="masterTab">Mastery</button
-          ><button id="shopTab">Workshop</button
+          ><button id="shopTab">Workshop</button><button id="logTab">Log</button
           ><button id="saveTab">Saves</button>
         </nav>
         <div id="fleetPanel">
@@ -197,6 +207,19 @@
           <div id="parts"></div>
           <label>Callsign<select id="callsign"></select></label>
           <small id="milestone"></small>
+        </div>
+        <div id="logPanel" hidden>
+          <h2>Trophies</h2>
+          <div id="trophies"></div>
+          <h2>Boss practice</h2>
+          <small id="practiceHint"></small>
+          <div id="drill">
+            <label>Encounter<select id="encounter"></select></label>
+            <label>Main gun<select id="power"></select></label>
+            <label>Sidearm 1<select id="aux1"></select></label>
+            <label>Sidearm 2<select id="aux2"></select></label>
+            <button class="gold" id="practice">Practice</button>
+          </div>
         </div>
         <div id="savePanel" hidden>
           <h2>Pilot logbook</h2>
@@ -288,6 +311,7 @@
               <div id="award"></div>
               <p id="recap"></p>
               <div id="dodge"></div>
+              <div id="near"></div>
               <div id="goal"></div>
               <button class="gold" id="retry">Retry</button>
             </div>

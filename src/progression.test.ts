@@ -3,8 +3,16 @@ import 'fake-indexeddb/auto'
 import { beforeEach, it, expect, vi } from 'vitest'
 import { Flight, STEP_MS } from './flight'
 import { Breakwater } from './breakwater'
-import { freshLog, available, unlocked } from './records'
-import { planes } from './lab'
+import {
+  aceOpen,
+  page,
+  seenPhases,
+  trophies,
+  freshLog,
+  available,
+  unlocked,
+} from './records'
+import { partner, planes, weapons } from './lab'
 import {
   stock,
   pilot,
@@ -334,4 +342,84 @@ it('keeps alternate gun trade-offs through checkpoint and POW levels', async () 
           f.cues.filter((c) => c.name === 'fire').map((c) => c.tick),
         ).toEqual([0, 4, 8])
     }
+})
+
+it('preserves v3 clears and opens Ace per Standard route, with separate records', async () => {
+  const cleared = { best: 1245, medals: ['Clear'] }
+  const blank = { best: 0, medals: [] }
+  await database((store) =>
+    store.put(
+      {
+        version: 3,
+        log: {
+          ...stock(),
+          exp: 600,
+          pilots: 2,
+          atolls: { Standard: cleared, Cadet: blank },
+          routes: { 2: { Standard: blank, Cadet: cleared } },
+        },
+      },
+      'logbook:v3',
+    ),
+  )
+  const { log } = await readSave()
+  expect(aceOpen(log, 1)).toBe(true)
+  expect(aceOpen(log, 2)).toBe(false)
+  expect(seenPhases(log, 2)).toBe(1)
+  expect(seenPhases(log, 3)).toBe(0)
+  const record = new FlightRecord()
+  await record.begin()
+  const f = new Flight('Ace')
+  f.score = 4789
+  f.boss = new Breakwater(1)
+  f.boss.hp = 0
+  await record.save(f, true)
+  const p = page((await readSave()).log, 1)
+  expect(p.Standard).toEqual(cleared)
+  expect(p.Ace.best).toBe(4789)
+  expect(p.Cadet).toEqual(blank)
+})
+
+it('banks seen phases, unique evolutions and single-flight grazes while excluding practice', async () => {
+  for (const i of [0, 1]) {
+    const record = new FlightRecord()
+    await record.begin()
+    const f = new Flight('Standard', false, 'Kestrel', undefined, false, 12)
+    f.tick = 14400
+    f.boss = new Breakwater(12)
+    f.grazes = i ? 50 : 35
+    f.build.guns.push(...weapons.slice(2 * i, 2 * i + 2))
+    for (const w of f.build.guns) {
+      f.build.rank[w] = 3
+      f.build.parts.push(partner(w))
+    }
+    await record.save(f)
+    const before = await readSave()
+    expect(seenPhases(before.log, 12)).toBe(i ? 2 : 1)
+    const drill = new Flight(
+      'Standard',
+      false,
+      'Kestrel',
+      undefined,
+      false,
+      12,
+      undefined,
+      undefined,
+      { phase: 1, level: 5, weapons: ['Rockets'] },
+    )
+    drill.grazes = 90
+    await expect(record.save(drill, true)).rejects.toThrow('Practice')
+    expect(await readSave()).toEqual(before)
+    f.boss.exposed = true
+    f.boss.hp = 0
+    if (!i) f.bombsUsed = 1
+    await record.save(f, true)
+    const end = await readSave()
+    expect(trophies(end.log).map((t) => t.value)).toEqual([
+      i ? 50 : 35,
+      i ? 4 : 2,
+      i,
+      1,
+    ])
+  }
 })

@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 import { BOSS_START } from './atolls'
 import { ENTRY, LOCK } from './breakwater'
-import { routes, schedules } from './campaign'
+import { aceSchedules, routes, schedules } from './campaign'
 import { Flight, STEP_MS } from './flight'
 import { planes } from './lab'
 import { available, freshLog, page, report, unlocked } from './records'
@@ -10,10 +10,10 @@ function step(f: Flight, count = 1) {
   for (let i = 0; i < count; i++) f.advance(STEP_MS)
 }
 
-it('flies all nine schedules and opens the fleet on a fresh Cadet log', () => {
+it('flies all twelve schedules and opens the fleet on a fresh Cadet log', () => {
   const log = freshLog()
   expect(planes.filter((p) => available(log, p))).toEqual(['Kestrel'])
-  expect(new Set(schedules.map((s) => JSON.stringify(s))).size).toBe(9)
+  expect(new Set(schedules.map((s) => JSON.stringify(s))).size).toBe(12)
   for (const [index, spec] of routes.entries()) {
     const route = index + 1
     const f = new Flight('Cadet', true, 'Kestrel', 99, false, route)
@@ -24,9 +24,11 @@ it('flies all nine schedules and opens the fleet on a fresh Cadet log', () => {
       if (f.build.hand.length) f.choose(f.build.hand[0])
       f.x =
         f.pilot?.x ??
-        (f.boss?.polar && route !== 8
-          ? 180 + 86 * f.boss.unlit
-          : (f.boss?.x ?? 180))
+        (f.boss?.sealed
+          ? f.boss.guns.find((g) => g.hp > 0)!.x
+          : f.boss?.polar && route !== 8
+            ? 180 + 86 * f.boss.unlit
+            : (f.boss?.x ?? 180))
       f.advance(STEP_MS)
       peak = Math.max(peak, f.enemies.length)
       f.cues.length = 0
@@ -157,16 +159,96 @@ it('reverses Glacier’s fan on a shield swap and carries damage through rupture
   expect(copy.checkpoint()).toEqual(f.checkpoint())
 })
 
-it('lets every stock Lv1 plane defeat Glacier without parts or drafts', () => {
-  for (const plane of planes) {
-    const f = new Flight('Standard', false, plane, undefined, false, 9)
-    f.tick = BOSS_START
-    f.immunity = 20000
-    for (let i = 0; i < 12000 && !f.done; i++) {
-      if (f.boss) f.x = f.boss.exposed ? 180 : 180 + 86 * f.boss.unlit
-      step(f)
+it.each([3, 6, 9, 12])(
+  'lets every stock Lv1 plane defeat flagship %i without parts or drafts',
+  (route) => {
+    for (const plane of planes) {
+      const f = new Flight('Standard', false, plane, undefined, false, route)
+      f.tick = BOSS_START
+      f.immunity = 20000
+      for (let i = 0; i < 12000 && !f.done; i++) {
+        if (f.boss)
+          f.x = f.boss.sealed
+            ? f.boss.guns.find((g) => g.hp > 0)!.x
+            : f.boss.polar && !f.boss.exposed
+              ? 180 + 86 * f.boss.unlit
+              : f.boss.x
+        step(f)
+      }
+      expect(f.cleared, plane).toBe(true)
+      expect(f.gunLevel).toBe(1)
     }
-    expect(f.cleared, plane).toBe(true)
-    expect(f.gunLevel).toBe(1)
+  },
+)
+
+it('warns for a full second and catches a fast swipe through a moving beam', () => {
+  const f = new Flight('Standard', false, 'Kestrel', undefined, false, 10)
+  step(f, 48)
+  const { x, end } = f.beams[0]
+  expect(Math.abs(x - end)).toBe(138)
+  step(f, 59)
+  expect(f.beams[0].live).toBe(false)
+  step(f)
+  expect(f.beams[0].live).toBe(true)
+  expect(f.hull).toBe(3)
+  f.x = x < 180 ? 35 : 325
+  step(f)
+  expect(f.hull).toBe(2)
+  expect(f.lastHit).toBe('Sweeping beam')
+})
+
+it('locks the Crown center until both generators break and ends practice at rupture', () => {
+  const f = new Flight(
+    'Standard',
+    false,
+    'Kestrel',
+    1,
+    false,
+    12,
+    undefined,
+    undefined,
+    { phase: 1, level: 1, weapons: [] },
+  )
+  f.immunity = 5000
+  step(f, 400)
+  const boss = f.boss!
+  expect(boss.hp).toBe(boss.maxHp)
+  for (const g of boss.guns) {
+    f.x = g.x
+    step(f, 520)
+    expect(g.hp).toBe(0)
   }
+  expect(boss.sealed).toBe(false)
+  f.x = 180
+  step(f, 4300)
+  expect(f.done).toBe(true)
+  expect(f.phaseComplete).toBe(true)
+  expect(boss.hp).toBeCloseTo(boss.maxHp / 2, -1)
+  expect(f.cleared).toBe(false)
+})
+
+it('adds an Ace wing each sector and accelerates the exposed spiral', () => {
+  for (const [i, script] of schedules.entries())
+    expect(aceSchedules[i]).toHaveLength(script.length + 4)
+  const counts = ['Standard', 'Ace'].map((mode) => {
+    const f = new Flight(
+      mode as 'Standard' | 'Ace',
+      false,
+      'Needle',
+      2,
+      false,
+      12,
+      undefined,
+      undefined,
+      { phase: 2, level: 4, weapons: ['Arc gun', 'Torpedo'] },
+    )
+    step(f, ENTRY - 1)
+    expect(f.boss?.sealed).toBe(false)
+    expect(f.boss!.hp).toBe(f.boss!.maxHp / 2)
+    expect(f.build.evolved('Arc gun')).toBe(true)
+    expect(f.gunLevel).toBe(4)
+    step(f, 17)
+    return f.hostile.filter((b) => b.active).length
+  })
+  expect(counts).toEqual([6, 12])
 })

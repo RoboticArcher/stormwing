@@ -1,17 +1,28 @@
+import { Storm } from './storm'
 import { Aurora } from './aurora'
 import { alternates, milestones, outfit } from './mastery'
 import { setupHangar } from './hangar'
 import { stock, loadout, pilot } from './workshop'
 import { Canyon } from './canyon'
 import { cardFace, paths } from './cards'
-import { planes, type Plane } from './lab'
-import { routes, canyonLegs, polarLegs } from './campaign'
-import { medals, page, unlocked, freshLog, available, bestKey } from './records'
+import { weapons, type Weapon, planes, type Plane } from './lab'
+import { stormLegs, routes, canyonLegs, polarLegs } from './campaign'
+import {
+  aceOpen,
+  seenPhases,
+  trophies,
+  medals,
+  page,
+  unlocked,
+  freshLog,
+  available,
+  bestKey,
+} from './records'
 import { legs } from './atolls'
 import { CombatView } from './combat'
 import { Engine } from './sound'
 import Phaser from 'phaser'
-import { Flight, clamp, DURATION, CORE } from './flight'
+import { type Practice, Flight, clamp, DURATION, CORE } from './flight'
 import { Atolls } from './terrain'
 import {
   editProfile,
@@ -35,6 +46,8 @@ const gain = element('gain') as HTMLSelectElement
 const reduce = element('reduce') as HTMLInputElement
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const trigger = element('trigger') as HTMLSelectElement
+const contrast = element('contrast') as HTMLInputElement
+const music = element('music') as HTMLInputElement
 const volume = element('volume') as HTMLInputElement
 const bomb = element('bomb') as HTMLButtonElement
 const difficulty = element('difficulty') as HTMLSelectElement
@@ -54,12 +67,14 @@ function teach() {
   if (!sim.range && sim.tick >= toastEnd) {
     for (const lesson of sim.lessons) {
       sim.lessons.delete(lesson)
-      const key = 'stormwing:lesson:v1:' + lesson
+      const key = (sim.practice ? 'practice:' : 'stormwing:lesson:v1:') + lesson
       if (!seen.has(key)) {
         seen.add(key)
         try {
-          if (localStorage.getItem(key)) continue
-          localStorage.setItem(key, '1')
+          if (!sim.practice) {
+            if (localStorage.getItem(key)) continue
+            localStorage.setItem(key, '1')
+          }
         } catch {
           /* Session-only hints if storage is unavailable. */
         }
@@ -114,19 +129,22 @@ function saveWarning() {
 function checkpoint() {
   record.save(sim).catch(saveWarning)
 }
-let banked = 0
+let savedPhase = 0,
+  banked = 0
 function bankProgress() {
-  if (sim.range) return
+  if (sim.isolated) return
   if (sim.cleared) {
     settle()
     return
   }
   const stop = Math.min(8, Math.floor(sim.tick / 1800))
-  if (stop !== banked || mode === 'paused') {
+  const phase = sim.boss ? (sim.boss.exposed ? 2 : 1) : 0
+  if (stop !== banked || phase !== savedPhase || mode === 'paused') {
     if (stop === 2 && banked < stop)
       sim.lessons.add('Each sector earns a mastery mark')
     if (stop === 2 && banked < stop)
       sim.lessons.add('Sectors earn scrap for the workshop')
+    savedPhase = phase
     banked = stop
     checkpoint()
   }
@@ -270,7 +288,62 @@ const displayHangar = setupHangar(
     log = p
   },
 )
+const select = (id: string) => element(id) as HTMLSelectElement
+const encounter = select('encounter')
+const level = select('power')
+for (let n = 1; n <= 5; n++) level.add(new Option('Lv' + n, String(n)))
+const aux = [select('aux1'), select('aux2')]
+for (const slot of aux) {
+  slot.add(new Option('None', ''))
+  for (const w of weapons) slot.add(new Option(w + ' ★', w))
+  slot.onchange = () => {
+    const other = aux.find((s) => s !== slot)!
+    if (slot.value === other.value) other.value = ''
+  }
+}
+function logPanel() {
+  element('trophies').innerHTML = trophies(log)
+    .map(
+      ({ name, goal, value, total }, i) =>
+        '<div class="' +
+        (value >= total ? 'won' : '') +
+        '"><i>' +
+        ['ϟ', '✦', '♜', '✈'][i] +
+        '</i><div><strong>' +
+        name +
+        '</strong><small>' +
+        goal +
+        ' · ' +
+        Math.min(value, total) +
+        '/' +
+        total +
+        '</small></div></div>',
+    )
+    .join('')
+  const old = encounter.value
+  encounter.replaceChildren()
+  routes.forEach(({ boss }, i) => {
+    for (let p = 1; p <= seenPhases(log, i + 1); p++)
+      encounter.add(
+        new Option(
+          boss + ((i + 1) % 3 ? '' : ' · ' + p),
+          String((i + 1) * 10 + p),
+        ),
+      )
+  })
+  const preferred = old || String(route * 10 + 1)
+  if (Array.from(encounter.options).some((o) => o.value === preferred))
+    encounter.value = preferred
+  element('drill').hidden = !encounter.length
+  show(
+    'practiceHint',
+    encounter.length
+      ? equipped + ' · Evolved sidearms · No rewards or records'
+      : 'Reach a boss to practice its attacks here.',
+  )
+}
 function hangar() {
+  logPanel()
   displayHangar(log)
   inspect(preview)
   bay.showModal()
@@ -290,7 +363,12 @@ equip.onclick = () => {
   }
   bay.close()
 }
-const selectedMode = () => (difficulty.value === 'Cadet' ? 'Cadet' : 'Standard')
+const selectedMode = () =>
+  difficulty.value === 'Ace' && aceOpen(log, route)
+    ? 'Ace'
+    : difficulty.value === 'Cadet'
+      ? 'Cadet'
+      : 'Standard'
 const canFly = (id: number) => id === 1 || unlocked(log, id - 1)
 function map() {
   const points = [
@@ -303,6 +381,9 @@ function map() {
     [49, 242],
     [150, 242],
     [251, 242],
+    [251, 343],
+    [150, 343],
+    [49, 343],
   ]
   const ports = element('ports')
   ports.replaceChildren()
@@ -358,7 +439,15 @@ function map() {
 element('map').onclick = map
 element('closeChart').onclick = () => chart.close()
 function renderTitle() {
-  show('destination', '0' + route + ' · ' + routes[route - 1].name)
+  const ace = element('ace') as HTMLOptionElement
+  ace.disabled = !aceOpen(log, route)
+  ace.textContent = ace.disabled ? 'Ace · Clear Standard first' : 'Ace'
+  ace.value = 'Ace'
+  difficulty.value = selectedMode()
+  show(
+    'destination',
+    String(route).padStart(2, '0') + ' · ' + routes[route - 1].name,
+  )
   show('hangar', 'Hangar · ' + equipped)
   const hero = document.querySelector<HTMLImageElement>('.hero img')!
   hero.src =
@@ -406,6 +495,8 @@ const loaded = readControls()
     hand.value = value.hand
     gain.value = String(value.gain)
     reduce.checked = value.reduce
+    contrast.checked = value.contrast ?? false
+    music.value = String(value.music ?? 45)
     trigger.value = value.button ? 'button' : 'tap'
     volume.value = String(value.volume ?? 60)
     applyControls()
@@ -425,9 +516,11 @@ function settings(): Controls {
     gain: +gain.value as Controls['gain'],
     reduce: reduce.checked,
     button: trigger.value === 'button',
+    music: +music.value,
+    contrast: contrast.checked,
     volume: +volume.value,
     autoBomb: auto.checked,
-    difficulty: difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
+    difficulty: selectedMode(),
   }
 }
 function saveSettings() {
@@ -502,7 +595,7 @@ function pause() {
     return
   }
   if (mode === 'title' || mode === 'results') return
-  show('home', sim.range ? 'Back to hangar' : 'Return to title')
+  show('home', sim.isolated ? 'Back to hangar' : 'Return to title')
   sound.stop()
   release()
   mode = 'paused'
@@ -513,7 +606,9 @@ function pause() {
     'mission',
     sim.range
       ? 'Firing range · ' + sim.plane
-      : (sim.boss?.name ?? sim.destination.name) + ' · ' + sim.difficulty,
+      : sim.practice
+        ? 'Practice · ' + sim.destination.boss
+        : (sim.boss?.name ?? sim.destination.name) + ' · ' + sim.difficulty,
   )
   toast.hidden = true
   const seconds = Math.ceil(((sim.range ? 1800 : DURATION) - sim.tick) / 60)
@@ -524,11 +619,15 @@ function pause() {
     sim.range
       ? 'Range'
       : (sim.boss?.name ??
-          (sim.route >= 7 ? polarLegs : sim.canyon ? canyonLegs : legs)[
-            sim.leg
-          ]),
+          (sim.route >= 10
+            ? stormLegs
+            : sim.route >= 7
+              ? polarLegs
+              : sim.canyon
+                ? canyonLegs
+                : legs)[sim.leg]),
   )
-  show('rescued', sim.range ? 'No rewards' : 'Pilots ' + sim.rescued + '/3')
+  show('rescued', sim.isolated ? 'No rewards' : 'Pilots ' + sim.rescued + '/3')
   show(
     'bombHelp',
     trigger.value === 'button'
@@ -550,6 +649,9 @@ function pause() {
             'Shoot the unshielded engine.',
             'Move with the turning fan.',
             'Follow the unlit engine. Hit the exposed core.',
+            'Stay outside the dotted sweep.',
+            'Break both gold generators.',
+            'Break the generators, then hit the eye.',
           ][sim.route - 1]
         : 'Dodge red lines. Hold in SOS rings to rescue.',
   )
@@ -587,7 +689,14 @@ function finish() {
   element('brief').hidden = true
   element('results').hidden = false
   const fmt = (n: number) => n.toLocaleString('en-US')
-  show('status', sim.cleared ? 'Beacon lit' : 'Plane down')
+  show(
+    'status',
+    sim.cleared
+      ? sim.route === 12
+        ? 'Storm cleared'
+        : 'Beacon lit'
+      : 'Plane down',
+  )
   show('total', fmt(sim.score))
   show('best', 'Saving best…')
   show('goal', '')
@@ -631,6 +740,22 @@ function finish() {
     badges[i].classList.remove('first')
   })
   show('hint', 'Flight ended')
+  show('near', '')
+  element('medals').hidden = !!sim.practice
+  if (sim.practice) {
+    show(
+      'status',
+      sim.phaseComplete || sim.cleared ? 'Phase clear' : 'Plane down',
+    )
+    show('summaryMode', sim.destination.boss + ' · Phase ' + sim.practice.phase)
+    show('best', 'Practice · No rewards or records')
+    show('goal', 'Retry this phase with the same gear')
+    show(
+      'recap',
+      sim.lastHit ? 'Last hit · ' + sim.lastHit : sim.grazes + ' grazes',
+    )
+    return
+  }
   const run = sim
   settle().then((result) => {
     if (run !== sim) return
@@ -643,6 +768,16 @@ function finish() {
     const newlyOpen = run.cleared && !unlocked(log, run.route)
     const newPlanes = planes.filter(
       (p) => !available(log, p) && available(result.log, p),
+    )
+    const goals = trophies(result.log)
+    const closest = goals
+      .filter((g) => g.value < g.total)
+      .sort((a, b) => b.value / b.total - a.value / a.total)[0]
+    show(
+      'near',
+      closest
+        ? closest.goal + ' · ' + closest.value + '/' + closest.total
+        : 'All trophies earned',
     )
     log = result.log
     const delta = run.score - previous
@@ -670,20 +805,40 @@ function finish() {
     )
     show(
       'goal',
-      newPlanes.length
-        ? newPlanes.join(' + ') + ' unlocked · Visit Hangar'
-        : newlyOpen && run.route < routes.length
-          ? 'Route ' + (run.route + 1) + ' open · Visit route map'
-          : goal === 'Pilot level 50'
-            ? 'Pilot level 50 · Fleet complete'
-            : 'Next unlock · ' + goal,
+      run.cleared && first.includes('Clear') && run.difficulty === 'Standard'
+        ? 'Ace unlocked · Route ' + run.route
+        : newPlanes.length
+          ? newPlanes.join(' + ') + ' unlocked · Visit Hangar'
+          : newlyOpen && run.route < routes.length
+            ? 'Route ' + (run.route + 1) + ' open · Visit route map'
+            : goal === 'Pilot level 50'
+              ? 'Pilot level 50 · Fleet complete'
+              : 'Next unlock · ' + goal,
     )
     medals.forEach((m, i) =>
       badges[i].classList.toggle('first', first.includes(m)),
     )
   })
 }
-launch.onclick = element('retry').onclick = () => start(false)
+launch.onclick = () => start(false)
+element('retry').onclick = () =>
+  start(false, undefined, sim.practice, sim.route)
+element('practice').onclick = () => {
+  const id = Number(encounter.value),
+    r = Math.floor(id / 10)
+  if (!id || id % 10 > seenPhases(log, r)) return
+  bay.close()
+  start(
+    false,
+    undefined,
+    {
+      phase: id % 10,
+      level: +level.value,
+      weapons: aux.map((s) => s.value).filter(Boolean) as Weapon[],
+    },
+    r,
+  )
+}
 element('range').onclick = () => {
   bay.close()
   start(true)
@@ -724,9 +879,15 @@ function recover() {
   }
   dialog.showModal()
 }
-function start(range: boolean, restored?: Flight) {
+function start(
+  range: boolean,
+  restored?: Flight,
+  practice?: Practice,
+  destination = route,
+) {
+  savedPhase = 0
   interruptedDraft = false
-  sound.start(+volume.value / 100)
+  sound.start(+volume.value / 100, +music.value / 100)
   element('results').hidden = true
   bomb.hidden = trigger.value !== 'button'
   receipt = undefined
@@ -735,20 +896,21 @@ function start(range: boolean, restored?: Flight) {
   sim =
     restored ??
     new Flight(
-      difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
+      practice ? 'Standard' : selectedMode(),
       auto.checked,
       range ? preview : equipped,
       crypto.getRandomValues(new Uint32Array(1))[0],
       range,
-      range ? 1 : route,
+      range ? 1 : destination,
       loadout(log),
       outfit(log.mastery?.[range ? preview : equipped]),
+      practice,
     )
-  if (!range && !restored) record.begin().catch(saveWarning)
+  if (!sim.isolated && !restored) record.begin().catch(saveWarning)
   mode = 'flying'
   toastEnd = noticeEnd = 0
   toast.hidden = true
-  if (!range)
+  if (!sim.isolated)
     sim.lessons.add(
       trigger.value === 'button'
         ? 'Tap Bomb to clear bullets'
@@ -770,15 +932,17 @@ function start(range: boolean, restored?: Flight) {
 element('home').onclick = home
 function home() {
   const results = mode === 'results'
-  if (!sim.range && !results && !sim.cleared)
+  if (!sim.isolated && !results && !sim.cleared)
     record.save(sim, false, true).catch(saveWarning)
   release()
   sound.stop()
   mode = 'title'
   flight.hidden = true
   title.hidden = false
-  if (sim.range) hangar()
-  else
+  if (sim.isolated) {
+    hangar()
+    if (sim.practice) element('logTab').click()
+  } else
     routeInfo().then(() => {
       if (results && mode === 'title') {
         preview = equipped
@@ -820,13 +984,13 @@ pad.onpointerdown = (e) => {
   feedback(e.offsetX, e.offsetY)
   if (mode === 'ready' && !interruptedDraft) {
     mode = 'flying'
-    sound.start(+volume.value / 100)
+    sound.start(+volume.value / 100, +music.value / 100)
     show('hint', 'Drag to steer')
   }
   if (mode === 'paused' || mode === 'ready') {
     interruptedDraft = false
     overlay.hidden = false
-    sound.start(+volume.value / 100)
+    sound.start(+volume.value / 100, +music.value / 100)
     mode = 'countdown'
     countdown = 3000
     element('status').textContent = '3'
@@ -886,6 +1050,7 @@ class Sky extends Phaser.Scene {
   private plane!: Phaser.GameObjects.Image
   private core!: Phaser.GameObjects.Arc
   private shadow!: Phaser.GameObjects.Image
+  private storm?: Storm
   private aurora?: Aurora
   private canyon?: Canyon
   private sea!: Atolls
@@ -1061,14 +1226,17 @@ class Sky extends Phaser.Scene {
     const { x, y, tick, shots } = sim
     const reduced = still()
     instruments()
-    this.combat.draw(sim, reduced)
+    this.combat.draw(sim, reduced, contrast.checked)
     sound.play(sim)
     sim.cues.length = 0
-    if (sim.route >= 7 && !this.aurora) this.aurora = new Aurora(this)
+    if (sim.route >= 10 && !this.storm) this.storm = new Storm(this)
+    this.storm?.draw(tick, sim.route, reduced)
+    if (sim.route >= 7 && sim.route < 10 && !this.aurora)
+      this.aurora = new Aurora(this)
     this.aurora?.draw(tick, sim.route, reduced)
     if (sim.canyon && !this.canyon) this.canyon = new Canyon(this)
     this.canyon?.draw(tick, sim.route, reduced)
-    this.sea.draw(tick, reduced, sim.boss?.wreck, sim.route)
+    this.sea.draw(tick, reduced, sim.practice ? 0 : sim.boss?.wreck, sim.route)
     this.contrails(reduced)
     const bank = reduced ? 0 : clamp((x - this.previousX) * 1.2, -12, 12)
     this.previousX = x
@@ -1180,6 +1348,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         reg.installing?.addEventListener('statechange', activateUpdate)
     })
     .then(() => navigator.serviceWorker.ready)
-    .then(() => show('cache', 'Ready offline · All nine routes'))
+    .then(() => show('cache', 'Ready offline · All twelve routes'))
     .catch(() => show('cache', 'Offline cache unavailable'))
 }

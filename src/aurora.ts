@@ -239,8 +239,8 @@ export class Aurora {
   draw(tick: number, route: number, reduced: boolean) {
     const t = (reduced ? 0 : tick) + (route - 7) * 410
     for (const { image, start, speed } of this.layers) {
-      image.setVisible(route >= 7)
-      if (route < 7) continue
+      image.setVisible(route >= 7 && route < 10)
+      if (route < 7 || route >= 10) continue
       image.setY(start + ((t * speed) % 960))
       if (speed === 0.46) image.setAlpha(0.79 + 0.19 * Math.sin(t * 0.014))
       if (speed === 0.78)

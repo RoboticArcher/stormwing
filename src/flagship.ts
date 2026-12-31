@@ -76,6 +76,74 @@ function paintFleet(scene: Phaser.Scene) {
     }
     return { disc, panel, steel, scarlet, radial, wash }
   }
+  plate('crown', 320, 156, (c) => {
+    const { panel, disc, radial, wash, steel } = tools(c)
+    const gold = wash(
+      0,
+      34,
+      '#6a334b',
+      '#e88c38',
+      '#fff5a4',
+      '#ffb944',
+      '#9d4637',
+    )
+    const violet = wash(
+      0,
+      42,
+      '#221831',
+      '#754884',
+      '#e0c5ef',
+      '#764d94',
+      '#341c50',
+    )
+    for (const d of [-1, 1]) {
+      c.save()
+      c.scale(d, 1)
+      panel(
+        'M0-48L43-13L65-40L95-22L141-48L133 9L111 23L86 38L48 18L0 52Z',
+        violet,
+        3,
+      )
+      panel('M32-2L68-28L90-9L137-38L131-13L100 8L66 5L47 16Z', gold, 2)
+      panel('M28 8L60-10L105 4L99 28L60 17L28 29Z', steel(95), 2)
+      panel('M110-5L144-30L134 6L120 17L108 7Z', violet)
+      panel('M117-3L139-22L130-3L119 6Z', gold)
+      for (let j = 0; j < 5; j++) {
+        panel('M' + (39 + j * 5) + ' 10l3 -10 3 -1 -3 11Z', ink, 0)
+        disc(39 + j * 5, 15, 1.1, '#fff5b1')
+      }
+      c.translate(86, 14)
+      disc(0, 0, 30, ink, 2)
+      disc(0, 0, 27, gold, 2)
+      disc(0, 0, 23, ink)
+      radial(18, 23, 2, 3, '#fff9ab')
+      c.restore()
+    }
+    panel('M-42-11L-44-47L-21-27L0-66L21-27L44-47L42-11Z', gold, 2)
+    panel('M-11-33L0-57L11-33L0-20Z', '#742760')
+    panel('M-6-35L0-50L6-35L0-27Z', '#ff8462', 0)
+    c.translate(0, 10)
+    disc(0, 0, 43, violet, 3)
+    disc(0, 0, 37, gold, 2)
+    radial(32, 38, 2, 3, '#fdeaac')
+    disc(0, 0, 32, ink, 2)
+    for (let j = 0; j < 14; j++) {
+      panel('M-4-29L8-29L16-7L0-14Z', violet)
+      c.rotate(Math.PI / 7)
+    }
+    disc(0, 0, 19, gold, 2)
+    panel('M-17 0Q0-24 17 0Q0 24-17 0Z', '#fdf1bb', 2)
+    panel('M0-11Q10 0 0 11Q-10 0 0-11Z', '#cf1841', 1)
+    disc(-2, -3, 2.5, '#ffffff')
+  })
+  plate('generator', 70, 70, (c) => {
+    const { panel, disc, radial, wash } = tools(c)
+    disc(0, 0, 23, wash(0, 21, '#fff9a1', '#fdb53d', '#bb533e'), 2)
+    disc(0, 0, 17, ink, 2)
+    radial(12, 17, 4, 5, '#ffda69')
+    disc(0, 0, 13, '#f46827')
+    panel('M2-13L-9 2H-2L-4 13L10-3H3Z', '#fffeca')
+  })
   plate('glacier', 310, 132, (c) => {
     const { panel, disc, radial, wash, steel } = tools(c)
     const ceramic = wash(
@@ -314,7 +382,13 @@ export class FlagshipView {
       return
     }
     const { x, y, age, wreck } = b
-    const key = b.polar ? 'glacier' : b.rail ? 'locomotive' : 'dreadnought'
+    const key = b.storm
+      ? 'crown'
+      : b.polar
+        ? 'glacier'
+        : b.rail
+          ? 'locomotive'
+          : 'dreadnought'
     this.ship.setTexture(key)
     this.shadow.setTexture(key)
     if (b.route % 3 !== 0)
@@ -346,13 +420,44 @@ export class FlagshipView {
     const t = !b.exposed ? 0 : reduced ? 1 : Math.min(1, b.phaseTick / 32)
     this.plates.forEach((p, i) => {
       const sign = i * 2 - 1
-      if (b.polar) p.setTint(0x97a4ff)
+      if (b.storm) p.setTint(0xe8b2ff)
+      else if (b.polar) p.setTint(0x97a4ff)
       else p.clearTint()
       p.setVisible(t < 1)
         .setAlpha((1 - t) * fade)
         .setPosition(x + sign * t * 72, y + 10 + t * t * 96)
         .setRotation(-sign * t * 2)
     })
+    if (b.sealed && !wreck) {
+      // The shield and its two feeds disappear as the generators fail.
+      for (const gun of b.guns)
+        if (gun.hp) {
+          const d = Math.sign(gun.x - x)
+          g.lineStyle(4, 0x361a58).lineBetween(
+            x + d * 37,
+            y + 11,
+            x + d * 62,
+            y + 16,
+          )
+          g.lineStyle(2, 0xffed9a).lineBetween(
+            x + d * 37,
+            y + 11,
+            x + d * 62,
+            y + 16,
+          )
+        }
+      g.fillStyle(0x422077, 0.55).fillCircle(x, y + 10, 36)
+      g.lineStyle(2, 0xdeb6ff).strokeCircle(x, y + 10, 36)
+      g.fillStyle(0x21133c).fillRoundedRect(x - 12, y + 4, 24, 18, 4)
+      g.lineStyle(3, 0xffedab)
+        .beginPath()
+        .arc(x, y + 4, 7, Math.PI, 2 * Math.PI)
+        .strokePath()
+      g.fillStyle(0xffedab).fillRoundedRect(x - 10, y + 5, 20, 15, 3)
+      g.fillStyle(0x311744)
+        .fillCircle(x, y + 11, 3)
+        .fillRect(x - 1, y + 11, 2, 6)
+    }
     if (b.polar && !wreck) {
       if (b.route !== 8) {
         const sx = x - b.unlit * 86,
@@ -424,7 +529,21 @@ export class FlagshipView {
       const { x, y, angle, hp, warning } = gun
       const dx = Math.cos(angle),
         dy = Math.sin(angle)
+      if (b.storm && hp && !wreck) {
+        const r = reduced ? 27 : 27 + Math.sin(age * 0.09) * 2
+        g.lineStyle(2, 0xfff5a3)
+          .beginPath()
+          .arc(
+            x,
+            y,
+            r,
+            -Math.PI / 2,
+            -Math.PI / 2 + (Math.PI * 2 * hp) / GUN_HP,
+          )
+          .strokePath()
+      }
       this.guns[i]
+        .setTexture(b.storm ? 'generator' : 'battery')
         .setVisible(hp > 0)
         .setPosition(x, y)
         .setRotation(angle - Math.PI / 2)
