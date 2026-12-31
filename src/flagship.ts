@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { ARMOR, GUN_HP, type Breakwater } from './breakwater'
+import { GUN_HP, type Breakwater } from './breakwater'
 
 type Paint = string | CanvasGradient
 // Stamped steel ribs, ochre hazard bands and ceramic red armour. Separate
@@ -76,6 +76,54 @@ function paintFleet(scene: Phaser.Scene) {
     }
     return { disc, panel, steel, scarlet, radial }
   }
+  plate('locomotive', 300, 122, (c) => {
+    const { panel, steel, scarlet, disc, radial } = tools(c)
+    const brass = c.createLinearGradient(0, -32, 0, 36)
+    ;['#663335', '#ffe399', '#e78b31', '#9e4333', '#53203a'].forEach((v, i) =>
+      brass.addColorStop(i / 4, v),
+    )
+    panel('M-132-14H132V18H-132Z', steel(50), 3)
+    for (const side of [-1, 1]) {
+      c.save()
+      c.scale(side, 1)
+      panel('M59-25L72-36H122L142-17V15L123 31H62Z', brass, 3)
+      panel('M106-30H120L136-16V10L123 20H106Z', ink)
+      for (let i = 0; i < 4; i++) {
+        panel('M110-23L126-16V-12L110-18Z', '#ffa041', 0)
+        c.translate(0, 8)
+      }
+      c.translate(0, -32)
+      panel('M62-24L74-35H99L110-21V22L99 38H73L62 23Z', steel(29), 2)
+      panel('M66-15H106V19L95 30H77L66 19Z', scarlet)
+      panel('M66-8H106V-3H66Z', '#ffcb5d', 0)
+      for (const y of [-28, 29])
+        for (const x of [77, 94]) disc(x, y, 2, '#fff9cd', 1)
+      disc(52, 9, 15, ink, 1)
+      disc(52, 9, 11, steel(60), 2)
+      c.translate(86, 7)
+      disc(0, 0, 18, ink, 2)
+      disc(0, 0, 14, brass)
+      radial(9, 10, 2, 4, '#45253a')
+      disc(0, 0, 8, '#541533', 1)
+      disc(0, 0, 5, '#ff452e')
+      disc(-1, -1, 3, '#ffeda4')
+      c.restore()
+    }
+    panel('M-42-28L-29-49H29L42-28V28L25 48H-25L-42 28Z', brass, 3)
+    panel('M-36-26L-23-40H23L36-26V21H-36Z', steel(36), 2)
+    panel('M-31-23L-17-34H17L31-23L22-16H-22Z', ink)
+    for (let i = -3; i <= 3; i++) {
+      c.fillStyle = '#ffc464'
+      c.fillRect(i * 6 - 2, -29, 4, 9)
+    }
+    c.translate(0, 10)
+    disc(0, 0, 36, ink, 2)
+    radial(24, 31, 2, 3, '#ffdf85')
+    disc(0, 0, 28, brass, 2)
+    disc(0, 0, 22, scarlet, 2)
+    panel('M0-18L13 0L0 18L-13 0Z', '#fff7af', 2)
+    panel('M0-11L6 0L0 11L-6 0Z', '#ff4629', 0)
+  })
   plate('dreadnought', 320, 164, (c) => {
     const { disc, panel, steel, scarlet, radial } = tools(c)
     for (const side of [-1, 1]) {
@@ -177,6 +225,7 @@ function paintFleet(scene: Phaser.Scene) {
 }
 
 export class FlagshipView {
+  private rails: Phaser.GameObjects.Graphics
   private ship: Phaser.GameObjects.Image
   private shadow: Phaser.GameObjects.Image
   private plates: Phaser.GameObjects.Image[]
@@ -185,6 +234,7 @@ export class FlagshipView {
   private smoke: Phaser.GameObjects.Image[]
   constructor(scene: Phaser.Scene) {
     paintFleet(scene)
+    this.rails = scene.add.graphics().setDepth(0.1)
     const sprite = (name: string, z: number) =>
       scene.add.image(0, 0, name).setDepth(z).setScale(0.5).setVisible(false)
     this.shadow = sprite('dreadnought', 0).setTintFill(0x071636).setAlpha(0.42)
@@ -199,6 +249,7 @@ export class FlagshipView {
   }
   draw(b: Breakwater | undefined, reduced: boolean) {
     const g = this.ink.clear()
+    this.rails.clear()
     if (!b || b.wreck > 82) {
       if (this.ship.visible)
         for (const s of [
@@ -212,6 +263,29 @@ export class FlagshipView {
       return
     }
     const { x, y, age, wreck } = b
+    const key = b.rail ? 'locomotive' : 'dreadnought'
+    this.ship.setTexture(key)
+    this.shadow.setTexture(key)
+    if (b.route % 3 !== 0)
+      this.ship.setTint(b.route === 1 || b.route === 4 ? 0xffdfa3 : 0xa5dfff)
+    else this.ship.clearTint()
+    if (b.rail) {
+      const rails = this.rails
+      rails.fillStyle(0x191830, 0.63).fillRect(0, y - 15, 360, 40)
+      for (let i = 0; i < 360; i += 13)
+        rails.fillStyle(0x986757).fillRect(i, y - 19, 6, 38)
+      for (const d of [-11, 11]) {
+        rails.fillStyle(0x1a1632).fillRect(0, y + d, 360, 7)
+        rails.fillStyle(0xc9b198).fillRect(0, y + d, 360, 3)
+      }
+      if (b.open && !wreck)
+        for (const dx of [-52, 52]) {
+          const radius = reduced ? 19 : 19 + Math.sin(age * 0.2) * 2
+          g.fillStyle(0xffb528, 0.5).fillCircle(x + dx, y + 9, radius)
+          g.lineStyle(2, 0xfffbac).strokeCircle(x + dx, y + 9, radius)
+          g.fillStyle(0xfff188).fillCircle(x + dx, y + 9, 7)
+        }
+    }
     const fade = Math.min(1, (83 - wreck) / 26)
     this.ship.setVisible(true).setPosition(x, y).setAlpha(fade)
     this.shadow
@@ -238,7 +312,7 @@ export class FlagshipView {
     }
     if (b.flash && !reduced && !wreck)
       g.lineStyle(2, 0xffea95, b.flash * 0.25).strokeCircle(x, y + 10, 37)
-    if (!wreck && b.hp < ARMOR / 4)
+    if (!wreck && b.hp < b.maxHp / 4)
       for (const side of [-1, 1])
         g.lineStyle(3, 0xff9546).lineBetween(
           x + side * 37,
@@ -246,6 +320,8 @@ export class FlagshipView {
           x + side * 51,
           y + 7,
         )
+    for (const gun of this.guns) gun.setVisible(false)
+    for (const puff of this.smoke) puff.setVisible(false)
     for (const [i, gun] of b.guns.entries()) {
       const { x, y, angle, hp, warning } = gun
       const dx = Math.cos(angle),

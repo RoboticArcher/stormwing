@@ -66,7 +66,8 @@ export class Engine {
           if (t - this.lastFire > 0.065) {
             this.lastFire = t
             tone(
-              320 + 75 * f.gunLevel,
+              (f.plane === 'Atlas' ? 120 : f.plane === 'Needle' ? 740 : 320) +
+                75 * f.gunLevel,
               f.burst ? 290 : 110,
               0.085,
               0.055,

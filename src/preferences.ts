@@ -1,4 +1,4 @@
-import { freshLog, unlocked, report, nextGoal, type Logbook } from './records'
+import { freshLog, report, nextGoal, type Logbook } from './records'
 import type { Flight } from './flight'
 import type { Difficulty } from './flight'
 export interface Controls {
@@ -40,7 +40,7 @@ export async function saveControls(controls: Controls) {
 }
 
 const logKey = 'logbook:v2'
-type Receipt = ReturnType<typeof report> & { goal: string }
+type Receipt = ReturnType<typeof report> & { goal: string; log: Logbook }
 export class FlightRecord {
   private paid = 0
   private rescued = 0
@@ -49,6 +49,7 @@ export class FlightRecord {
   save(f: Flight, final = false) {
     // Capture at the break. Never read a moving simulation inside an IDB callback.
     const snapshot = {
+      route: f.route,
       plane: f.plane,
       difficulty: f.difficulty,
       tick: f.tick,
@@ -81,7 +82,7 @@ export class FlightRecord {
         const stats = report(f, log, final)
         log.exp += stats.exp - this.paid
         log.pilots += f.rescued - this.rescued
-        receipt = { ...stats, goal: nextGoal(log) }
+        receipt = { ...stats, goal: nextGoal(log), log }
         store.put(log, logKey)
       }
       tx.oncomplete = () => {
@@ -95,22 +96,21 @@ export class FlightRecord {
   }
 }
 
-export async function readRoute(difficulty: Difficulty) {
+export async function readLog() {
   const store = (await db).transaction('snapshots').objectStore('snapshots')
-  return new Promise<{
-    best: number
-    medals: string[]
-    mantaBest?: number
-    unlocked: boolean
-  }>((resolve, reject) => {
-    const old = store.get('sunlit-atolls:kestrel:' + difficulty + ':v1')
+  return new Promise<Logbook>((resolve, reject) => {
+    const modes = ['Standard', 'Cadet'] as const
+    const old = modes.map((mode) =>
+      store.get('sunlit-atolls:kestrel:' + mode + ':v1'),
+    )
     const request = store.get(logKey)
     request.onsuccess = () => {
       const log: Logbook = request.result ?? freshLog()
-      const route = log.atolls[difficulty]
-      if (Number.isSafeInteger(old.result))
-        route.best = Math.max(route.best, old.result)
-      resolve({ ...route, unlocked: unlocked(log) })
+      modes.forEach((mode, i) => {
+        if (Number.isSafeInteger(old[i].result))
+          log.atolls[mode].best = Math.max(log.atolls[mode].best, old[i].result)
+      })
+      resolve(log)
     }
     request.onerror = () => reject(request.error)
   })

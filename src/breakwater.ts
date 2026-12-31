@@ -1,4 +1,5 @@
-export const ARMOR = 1440
+import { routes } from './campaign'
+export const ARMOR = routes[2].hp
 export const GUN_HP = 100
 export const ENTRY = 108
 export const LOCK = 54
@@ -15,7 +16,19 @@ export type Turret = ReturnType<typeof turret>
 export class Breakwater {
   x = 180
   y = -78
-  hp = ARMOR
+  readonly maxHp: number
+  hp: number
+  readonly rail: boolean
+  readonly name: string
+  open = false
+  constructor(readonly route = 3) {
+    const spec = routes[route - 1]
+    this.name = spec.boss
+    this.maxHp = this.hp = spec.hp
+    this.rail = route >= 4
+    if (this.rail) this.guns = [turret(180)]
+    if (route === 2 || route === 5) this.guns = []
+  }
   age = 0
   flash = 0
   guns = [turret(94), turret(266)]
@@ -37,8 +50,21 @@ export class Breakwater {
     if (this.flash) this.flash--
     const t = Math.min(1, this.age / ENTRY)
     this.y = 92 - 170 * (1 - t) ** 2
+    if (this.rail) {
+      // Traverse to the next station, then keep the cannon still for
+      // tracking, lock, recoil and the counterattack window.
+      const time = Math.max(0, this.age - ENTRY)
+      const beat = time % 240
+      const station = Math.floor(time / 240)
+      const stops = [180, 253, 107, 225, 135]
+      const travel = (1 - Math.cos(Math.PI * Math.min(1, beat / 60))) / 2
+      this.x =
+        stops[station % 5] * (1 - travel) + stops[(station + 1) % 5] * travel
+      this.open = this.route !== 4 && beat >= 152
+    }
     for (const g of this.guns) {
-      g.y = this.y + 17
+      if (this.rail) g.x = this.x
+      g.y = this.y + (this.rail ? -25 : 17)
       if (g.flash) g.flash--
     }
   }

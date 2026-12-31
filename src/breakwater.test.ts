@@ -8,7 +8,7 @@ function step(f: Flight, count = 1) {
   for (let i = 0; i < count; i++) f.advance(STEP_MS)
 }
 function encounter(difficulty: 'Standard' | 'Cadet' = 'Standard') {
-  const f = new Flight(difficulty)
+  const f = new Flight(difficulty, false, 'Kestrel', undefined, false, 3)
   f.tick = BOSS_START
   return f
 }
@@ -94,7 +94,11 @@ it('adds flat medals after chain points, pauses four ticks and rewards first med
     step(f, 151)
     expect(f.done).toBe(true)
     expect(report(f, log, true).exp).toBe(exp)
-    expect(log.atolls[mode].medals).toEqual(['Clear', 'Rescue', 'Untouched'])
+    expect(log.routes![3][mode].medals).toEqual([
+      'Clear',
+      'Rescue',
+      'Untouched',
+    ])
   }
   const loss = encounter()
   loss.rescued = 3

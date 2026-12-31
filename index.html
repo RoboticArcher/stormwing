@@ -68,10 +68,11 @@
         </div>
         <div class="actions">
           <div class="route">
-            <div>
-              <strong>Sunlit Atolls</strong>
-              <div id="routeBest"></div>
-            </div>
+            <button id="map" aria-label="Route map">
+              <small>Route map ›</small
+              ><strong id="destination">01 · Sunlit Atolls</strong
+              ><span id="routeBest"></span>
+            </button>
             <select id="difficulty" aria-label="Difficulty">
               <option>Standard</option>
               <option>Cadet</option>
@@ -126,6 +127,19 @@
         <label>Reduce motion<input type="checkbox" id="reduce" /></label>
         <form method="dialog"><button class="gold">Done</button></form>
       </dialog>
+      <dialog id="chart">
+        <h2>Route map <span id="lit"></span></h2>
+        <div id="atlasMap">
+          <b>Sunlit Atolls</b><b>Brass Canyon</b>
+          <svg
+            viewBox="0 0 300 202"
+            preserveAspectRatio="none"
+            id="links"
+          ></svg>
+          <div id="ports"></div>
+        </div>
+        <button id="closeChart">Back</button>
+      </dialog>
       <dialog id="bay">
         <h2>Courier hangar</h2>
         <div class="planes">
@@ -137,6 +151,16 @@
           <button id="manta">
             <img src="/manta.svg" alt="" />Manta<small
               >Wide fan · Focus burst</small
+            >
+          </button>
+          <button id="needle">
+            <img src="/needle.svg" alt="" />Needle<small
+              >Piercing rails · Echo</small
+            >
+          </button>
+          <button id="atlas">
+            <img src="/atlas.svg" alt="" />Atlas<small
+              >Shells · Extra hull</small
             >
           </button>
         </div>

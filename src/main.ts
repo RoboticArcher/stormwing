@@ -1,6 +1,8 @@
+import { Canyon } from './canyon'
 import { cardFace, paths } from './cards'
-import type { Plane } from './lab'
-import { medals } from './records'
+import { planes, type Plane } from './lab'
+import { routes, canyonLegs } from './campaign'
+import { medals, page, unlocked, freshLog, available, bestKey } from './records'
 import { legs } from './atolls'
 import { CombatView } from './combat'
 import { Engine } from './sound'
@@ -10,7 +12,7 @@ import { Atolls } from './terrain'
 import {
   readControls,
   saveControls,
-  readRoute,
+  readLog,
   FlightRecord,
 } from './preferences'
 
@@ -77,6 +79,7 @@ function instruments() {
   show('chain', 'Chain ×' + sim.multiplier)
   show('hull', '♥'.repeat(sim.hull))
   const hull = element('hull')
+  hull.classList.toggle('six', sim.maxHull === 6)
   const lost = '♥'.repeat(sim.maxHull - sim.hull)
   if (hull.dataset.lost !== lost) hull.dataset.lost = lost
   show('bombs', String(sim.bombs))
@@ -106,8 +109,9 @@ function bankProgress() {
     settle()
     return
   }
-  if (sim.leg !== banked || mode === 'paused') {
-    banked = sim.leg
+  const stop = Math.min(8, Math.floor(sim.tick / 1800))
+  if (stop !== banked || mode === 'paused') {
+    banked = stop
     record.save(sim).catch(() => console.warn('Could not bank sector'))
   }
 }
@@ -135,21 +139,31 @@ function applyControls() {
 
 let equipped: Plane = 'Kestrel'
 let preview: Plane = 'Kestrel'
-let unlocked = false
+let log = freshLog()
+let route = 1
 const bay = element('bay') as HTMLDialogElement
+const chart = element('chart') as HTMLDialogElement
 const equip = element('equip') as HTMLButtonElement
+const descriptions = {
+  Kestrel: 'Lightning adds piercing crossfire.',
+  Manta: 'Fly close. Lightning focuses the fan.',
+  Needle: 'Lightning repeats your last rail shot.',
+  Atlas: 'Lightning adds two escort planes.',
+}
 function inspect(plane: Plane) {
   preview = plane
-  const locked = plane === 'Manta' && !unlocked
-  for (const id of ['kestrel', 'manta'])
-    element(id).setAttribute('aria-pressed', String(id === plane.toLowerCase()))
+  const locked = !available(log, plane)
+  for (const p of planes)
+    element(p.toLowerCase()).setAttribute('aria-pressed', String(p === plane))
   show(
     'access',
-    locked
-      ? 'Clear Sunlit Atolls to equip Manta.'
+    !locked
+      ? descriptions[plane]
       : plane === 'Manta'
-        ? 'Fly close. Lightning focuses the fan.'
-        : 'Lightning adds piercing crossfire.',
+        ? 'Clear Sunlit Atolls to equip Manta.'
+        : plane === 'Atlas'
+          ? 'Clear route 6 to equip Atlas.'
+          : 'Rescue pilots to equip Needle · ' + log.pilots + '/6',
   )
   show('equip', locked ? 'Back' : 'Equip ' + plane)
 }
@@ -161,45 +175,116 @@ element('hangar').onclick = () => {
   preview = equipped
   hangar()
 }
-element('kestrel').onclick = () => inspect('Kestrel')
-element('manta').onclick = () => inspect('Manta')
+for (const p of planes) element(p.toLowerCase()).onclick = () => inspect(p)
 equip.onclick = () => {
-  if (preview === 'Kestrel' || unlocked) {
+  if (available(log, preview)) {
     equipped = preview
     try {
       localStorage.setItem('stormwing:plane:v1', equipped)
     } catch {}
-    routeInfo()
+    renderTitle()
   }
   bay.close()
 }
-function routeInfo() {
-  const selected = difficulty.value === 'Cadet' ? 'Cadet' : 'Standard'
-  readRoute(selected)
-    .then((route) => {
-      unlocked = route.unlocked
+const selectedMode = () => (difficulty.value === 'Cadet' ? 'Cadet' : 'Standard')
+const canFly = (id: number) => id === 1 || unlocked(log, id - 1)
+function map() {
+  const points = [
+    [49, 47],
+    [150, 47],
+    [251, 47],
+    [251, 148],
+    [150, 148],
+    [49, 148],
+  ]
+  const ports = element('ports')
+  ports.replaceChildren()
+  let lines = '',
+    lit = 0
+  routes.forEach(({ name, boss }, i) => {
+    const id = i + 1
+    const [x, y] = points[i]
+    const clear = unlocked(log, id)
+    const open = canFly(id)
+    if (clear) lit++
+    if (i)
+      lines +=
+        '<path d="M' +
+        points[i - 1].join(' ') +
+        ' L' +
+        x +
+        ' ' +
+        y +
+        '" stroke="' +
+        (open ? '#ffdf75' : '#bfdceb') +
+        '" ' +
+        (open ? '' : 'stroke-dasharray="4 4"') +
+        '/>'
+    const port = document.createElement('button')
+    port.disabled = !open
+    port.dataset.route = String(id)
+    port.classList.toggle('lit', clear)
+    port.setAttribute('aria-pressed', String(route === id))
+    const medals = page(log, id)[selectedMode()].medals.length
+    port.innerHTML =
+      '<i>' +
+      id +
+      '</i>' +
+      name +
+      '<small>' +
+      (!open ? 'Beat route ' + i : clear ? 'Lit · ' + medals + '/3 ★' : boss) +
+      '</small>'
+    port.onclick = () => {
+      route = id
       try {
-        if (unlocked && localStorage.getItem('stormwing:plane:v1') === 'Manta')
-          equipped = 'Manta'
+        localStorage.setItem('stormwing:route:v1', String(route))
       } catch {}
-      if (bay.open) inspect(preview)
-      show('hangar', 'Hangar · ' + equipped)
-      const hero = document.querySelector<HTMLImageElement>('.hero img')!
-      hero.src = equipped === 'Manta' ? '/manta.svg' : '/kestrel-poster.svg'
-      hero.alt = equipped + ' courier plane'
-      const { medals } = route
-      const best = equipped === 'Manta' ? route.mantaBest : route.best
-      if (difficulty.value !== selected) return
-      show(
-        'routeBest',
-        best
-          ? 'Best ' +
-              best.toLocaleString('en-US') +
-              ' · ' +
-              medals.length +
-              '/3'
-          : '',
-      )
+      renderTitle()
+      chart.close()
+    }
+    ports.append(port)
+  })
+  element('links').innerHTML = lines
+  show('lit', lit + '/6 lit')
+  if (!chart.open) chart.showModal()
+}
+element('map').onclick = map
+element('closeChart').onclick = () => chart.close()
+function renderTitle() {
+  show('destination', '0' + route + ' · ' + routes[route - 1].name)
+  show('hangar', 'Hangar · ' + equipped)
+  const hero = document.querySelector<HTMLImageElement>('.hero img')!
+  hero.src =
+    equipped === 'Kestrel'
+      ? '/kestrel-poster.svg'
+      : '/' + equipped.toLowerCase() + '.svg'
+  hero.alt = equipped + ' courier plane'
+  const stats = page(log, route)[selectedMode()]
+  const best = stats[bestKey(equipped)]
+  show(
+    'routeBest',
+    best
+      ? 'Best ' +
+          best.toLocaleString('en-US') +
+          ' · ' +
+          stats.medals.length +
+          '/3'
+      : '',
+  )
+  if (bay.open) inspect(preview)
+  if (chart.open) map()
+}
+function routeInfo() {
+  readLog()
+    .then((value) => {
+      log = value
+      try {
+        const saved = localStorage.getItem('stormwing:plane:v1') as Plane
+        if (planes.includes(saved) && available(log, saved)) equipped = saved
+        const id = Number(localStorage.getItem('stormwing:route:v1'))
+        if (routes[id - 1] && canFly(id)) route = id
+      } catch {}
+      renderTitle()
     })
     .catch(() => show('routeBest', ''))
 }
@@ -313,13 +398,18 @@ function pause() {
     'mission',
     sim.range
       ? 'Firing range · ' + sim.plane
-      : (sim.boss ? 'Breakwater' : 'Sunlit Atolls') + ' · ' + sim.difficulty,
+      : (sim.boss?.name ?? sim.destination.name) + ' · ' + sim.difficulty,
   )
   toast.hidden = true
   const seconds = Math.ceil(((sim.range ? 1800 : DURATION) - sim.tick) / 60)
   show('clock', seconds < 0 ? '+' + clock(-seconds) : clock(seconds))
   show('paths', paths(sim.build))
-  show('sector', sim.range ? 'Range' : legs[sim.leg])
+  show(
+    'sector',
+    sim.range
+      ? 'Range'
+      : (sim.boss?.name ?? (sim.canyon ? canyonLegs : legs)[sim.leg]),
+  )
   show('rescued', sim.range ? 'No rewards' : 'Pilots ' + sim.rescued + '/3')
   show(
     'bombHelp',
@@ -332,7 +422,14 @@ function pause() {
     sim.range
       ? 'Targets do not fire back.'
       : sim.boss
-        ? 'Break a side gun. Hit the exposed core.'
+        ? [
+            'Break a side gun to silence it.',
+            'Weave through the fan.',
+            'Break a side gun. Hit the exposed core.',
+            'Bait the cannon, then dodge.',
+            'Shoot the glowing couplings.',
+            'Dodge the cannon. Hit glowing couplings.',
+          ][sim.route - 1]
         : 'Dodge red lines. Hold in SOS rings to rescue.',
   )
   show(
@@ -340,9 +437,10 @@ function pause() {
     sim.range
       ? 'Swarm · Armor · Boss'
       : sim.difficulty === 'Cadet'
-        ? 'Five hull · 25% slower rounds · Auto bombs ' +
+        ? sim.maxHull +
+          ' hull · 25% slower rounds · Auto bombs ' +
           (sim.autoBomb ? 'on' : 'off')
-        : 'Three hull · Chain kills within 2.5 seconds',
+        : sim.maxHull + ' hull · Chain kills within 2.5 seconds',
   )
   element('brief').hidden = false
   element('home').hidden = false
@@ -364,6 +462,7 @@ function finish() {
   toast.hidden = true
   overlay.hidden = false
   element('home').hidden = false
+  show('home', sim.cleared ? 'Route map' : 'Return to title')
   element('brief').hidden = true
   element('results').hidden = false
   const fmt = (n: number) => n.toLocaleString('en-US')
@@ -372,7 +471,10 @@ function finish() {
   show('best', 'Saving best…')
   show('goal', '')
   show('award', '')
-  show('summaryMode', 'Sunlit Atolls · ' + sim.plane + ' · ' + sim.difficulty)
+  show(
+    'summaryMode',
+    sim.destination.name + ' · ' + sim.plane + ' · ' + sim.difficulty,
+  )
   const d = sim.dodge
   show(
     'dodge',
@@ -416,6 +518,11 @@ function finish() {
       return
     }
     const { previous, best, first, exp, goal } = result
+    const newlyOpen = run.cleared && !unlocked(log, run.route)
+    const newPlanes = planes.filter(
+      (p) => !available(log, p) && available(result.log, p),
+    )
+    log = result.log
     const delta = run.score - previous
     show(
       'best',
@@ -429,7 +536,7 @@ function finish() {
             ? ' · −' + fmt(-delta)
             : ' · Tied'),
     )
-    if (mode === 'title') routeInfo()
+    if (mode === 'title') renderTitle()
     show(
       'award',
       '+' +
@@ -441,9 +548,11 @@ function finish() {
     )
     show(
       'goal',
-      first.includes('Clear') && !unlocked
-        ? 'Manta unlocked · Visit Hangar'
-        : 'Next unlock · ' + goal,
+      newPlanes.length
+        ? newPlanes.join(' + ') + ' unlocked · Visit Hangar'
+        : newlyOpen && run.route < routes.length
+          ? 'Route ' + (run.route + 1) + ' open · Visit route map'
+          : 'Next unlock · ' + goal,
     )
     medals.forEach((m, i) =>
       badges[i].classList.toggle('first', first.includes(m)),
@@ -469,6 +578,7 @@ function start(range: boolean) {
     range ? preview : equipped,
     crypto.getRandomValues(new Uint32Array(1))[0],
     range,
+    range ? 1 : route,
   )
   mode = 'flying'
   toastEnd = noticeEnd = 0
@@ -496,6 +606,7 @@ function home() {
   routeInfo()
   activateUpdate()
   if (sim.range) hangar()
+  else if (sim.cleared) map()
 }
 
 function feedback(x: number, y: number) {
@@ -592,9 +703,11 @@ document.oncontextmenu = () => false
 const resolution = Math.min(2, Math.max(1, Math.ceil(window.devicePixelRatio)))
 class Sky extends Phaser.Scene {
   private combat!: CombatView
+  private escorts!: Phaser.GameObjects.Image[]
   private plane!: Phaser.GameObjects.Image
   private core!: Phaser.GameObjects.Arc
   private shadow!: Phaser.GameObjects.Image
+  private canyon?: Canyon
   private sea!: Atolls
   private bullets: Phaser.GameObjects.Image[] = []
   private flash: Phaser.GameObjects.Image[] = []
@@ -609,6 +722,8 @@ class Sky extends Phaser.Scene {
   private previousX = 180
 
   preload() {
+    this.load.svg('needle', '/needle.svg')
+    this.load.svg('atlas', '/atlas.svg')
     this.load.svg('manta', '/manta.svg')
     this.load.svg('kestrel', '/kestrel.svg')
   }
@@ -649,6 +764,14 @@ class Sky extends Phaser.Scene {
       .image(0, 0, 'kestrel')
       .setDisplaySize(48, 48)
       .setDepth(6)
+    this.escorts = [-1, 1].map(() =>
+      this.add
+        .image(0, 0, 'atlas')
+        .setDisplaySize(30, 30)
+        .setTint(0x86ffff)
+        .setDepth(5)
+        .setVisible(false),
+    )
     this.core = this.add
       .circle(0, 0, CORE, 0xffffff)
       .setDepth(9)
@@ -662,7 +785,7 @@ class Sky extends Phaser.Scene {
     const g = this.trail.clear()
     if (this.lastFlight !== sim) {
       this.lastFlight = sim
-      const manta = sim.plane === 'Manta'
+      const manta = sim.plane !== 'Kestrel'
       this.prop.setVisible(!manta)
       this.plane
         .setTexture(sim.plane.toLowerCase())
@@ -717,7 +840,9 @@ class Sky extends Phaser.Scene {
     this.combat.draw(sim, reduced)
     sound.play(sim)
     sim.cues.length = 0
-    this.sea.draw(tick, reduced, sim.boss?.wreck)
+    if (sim.canyon && !this.canyon) this.canyon = new Canyon(this)
+    this.canyon?.draw(tick, sim.route, reduced)
+    this.sea.draw(tick, reduced, sim.boss?.wreck, sim.route)
     this.contrails(reduced)
     const bank = reduced ? 0 : clamp((x - this.previousX) * 1.2, -12, 12)
     this.previousX = x
@@ -731,6 +856,11 @@ class Sky extends Phaser.Scene {
         reduced ? 0.45 : 0.12 + 0.41 * Math.abs(Math.cos(tick * 0.69)),
         0.5,
       )
+    this.escorts.forEach((s, i) =>
+      s
+        .setVisible(sim.plane === 'Atlas' && !!sim.burst)
+        .setPosition(sim.escortX(2 * i - 1), y + 12),
+    )
     this.core.setPosition(x, y)
     for (let i = 0; i < shots.length; i++) {
       const s = shots[i]
@@ -740,19 +870,23 @@ class Sky extends Phaser.Scene {
         const key =
           s.kind === 'Rockets'
             ? 'seeker'
-            : s.kind === 'Torpedo'
-              ? 'heavy'
-              : 'tracer'
+            : s.kind === 'main' && sim.plane === 'Atlas'
+              ? 'shell'
+              : s.kind === 'Torpedo'
+                ? 'heavy'
+                : 'tracer'
         if (sprite.texture.key !== key) sprite.setTexture(key)
         sprite
           .setPosition(s.x, s.y)
           .setDisplaySize(
             s.r * 2.3,
-            s.kind === 'Wing guns' || s.kind === 'fragment'
-              ? 10
-              : s.pierce
-                ? 24
-                : 17,
+            key === 'shell'
+              ? s.r * 3.4
+              : s.kind === 'Wing guns' || s.kind === 'fragment'
+                ? 10
+                : s.pierce
+                  ? 24
+                  : 17,
           )
           .setRotation(Math.atan2(s.vx, -s.vy))
           .setAlpha(s.pierce ? 1 : 0.86)
@@ -760,9 +894,17 @@ class Sky extends Phaser.Scene {
     }
     for (let i = 0; i < 2; i++)
       this.flash[i]
-        .setVisible(!reduced && tick - sim.lastShot <= 2)
+        .setVisible(
+          !reduced &&
+            tick - sim.lastShot <= 2 &&
+            (i === 0 || sim.plane === 'Kestrel' || sim.plane === 'Manta'),
+        )
         .setPosition(
-          x + 22 * i - 11 + 14 * Math.sin(roll),
+          x +
+            (sim.plane === 'Atlas' || sim.plane === 'Needle'
+              ? 0
+              : 22 * i - 11) +
+            14 * Math.sin(roll),
           y - 15 + (22 * i - 11) * Math.sin(roll),
         )
     if (sim.range)

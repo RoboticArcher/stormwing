@@ -43,6 +43,12 @@ function artwork(scene: Phaser.Scene) {
       shape(c, 'M0-9L3-4V4H-3V-4Z', '#edffff', 0)
       shape(c, 'M-4 3H4L0 11Z', name === 'heavy' ? '#70ffe6' : '#ffc366', 0)
     })
+  texture('shell', 28, (c) => {
+    shape(c, 'M0-13Q10-10 11 1L8 8H-8L-11 1Q-10-10 0-13Z', '#16bdda', 2)
+    shape(c, 'M0-11Q6-7 6 1H-6Q-6-7 0-11Z', '#dffffd', 0)
+    shape(c, 'M-8 3H8V6H-8Z', '#103561', 0)
+    shape(c, 'M-5 7H5L0 14Z', '#9dfcff', 0)
+  })
   texture('prop', 32, (c) => {
     c.fillStyle = '#fffedd42'
     c.beginPath()
@@ -137,6 +143,70 @@ function artwork(scene: Phaser.Scene) {
       if (heavy) {
         shape(c, 'M-4 10H4V21H-4Z', alloy, 2)
         shape(c, 'M-3 16H3V19H-3Z', '#ff8b4c', 0)
+      }
+    })
+  }
+  for (const kind of ['barge', 'layer', 'train', 'mine']) {
+    texture(kind, 92, (c) => {
+      const metal = c.createLinearGradient(0, -22, 0, 24)
+      ;['#48354d', '#edcf9b', '#a16c60', '#66455a', '#252341'].forEach((v, i) =>
+        metal.addColorStop(i / 4, v),
+      )
+      const enamel = c.createLinearGradient(-12, -14, 6, 18)
+      ;['#ffca67', '#eb5229', '#ae2340', '#511d42'].forEach((v, i) =>
+        enamel.addColorStop(i / 3, v),
+      )
+      const disc = (r: number, color: string | CanvasGradient) => {
+        c.fillStyle = color
+        c.beginPath()
+        c.arc(0, 0, r, 0, Math.PI * 2)
+        c.fill()
+      }
+      if (kind === 'mine') {
+        for (let i = 0; i < 8; i++) {
+          c.rotate(Math.PI / 4)
+          shape(c, 'M-3-7L0-15L3-7Z', '#ffa35a', 1.8)
+        }
+        disc(11, ink)
+        disc(8, enamel)
+        disc(5, ink)
+        disc(3, '#ffeb89')
+        return
+      }
+      if (kind === 'layer') c.scale(0.72, 0.85)
+      for (let j = 0; j < 2; j++) {
+        c.scale(-1, 1)
+        if (kind === 'train') {
+          shape(c, 'M0-17H33L41-9V10L33 17H0Z', metal, 2)
+          shape(c, 'M20-12H34V11H20Z', ink)
+          for (let i = 0; i < 4; i++)
+            shape(c, 'M23 ' + (i * 5 - 10) + 'h9v3h-9Z', '#ffb444', 0)
+        } else {
+          shape(
+            c,
+            kind === 'layer'
+              ? 'M0-15L26-24L32 11L22 22L0 12Z'
+              : 'M0-22L36-12L31 16L16 24L0 17Z',
+            metal,
+            2.5,
+          )
+          shape(c, 'M11-11L28-14L26 11L16 17Z', enamel)
+          shape(c, 'M16-9L26-11L25-7L16-5ZM17-2L25-4L24 0L17 2Z', '#ffdd81', 0)
+          shape(c, 'M18 8L25 6L23 15L18 18Z', ink)
+          shape(c, 'M20 10L23 9V13L20 15Z', '#ff5933', 0)
+        }
+      }
+      if (kind !== 'layer') shape(c, 'M-5 5H5V25H-5Z', metal, 2)
+      disc(17, ink)
+      disc(15, metal)
+      disc(12, ink)
+      disc(10, enamel)
+      shape(c, 'M-9-4L0-7L9-4L5 4L0 8L-5 4Z', ink)
+      shape(c, 'M-6-2L0-4L6-2L0 4Z', '#ffde79', 0)
+      for (let i = 0; i < 10; i++) {
+        c.rotate(Math.PI / 5)
+        c.fillStyle = '#fff4c4'
+        c.fillRect(-1, 13, 2, 2)
       }
     })
   }
@@ -397,17 +467,44 @@ export class CombatView {
     let n = 0
     for (const e of f.enemies) {
       if (e.hp <= 0 || e.y < -45) continue
-      const key = e.midboss
-        ? 'petrel'
-        : e.cargo
-          ? 'freighter'
-          : e.sniper
-            ? 'sniper'
-            : e.dropsPow && f.canDropPow
-              ? 'supply'
-              : 'scout'
+      if (e.special === 'train') {
+        for (const dy of [-9, 9]) {
+          g.lineStyle(5, 0x231c35, 0.7).lineBetween(0, e.y + dy, 360, e.y + dy)
+          g.lineStyle(1.5, 0xffbc74, 0.8).lineBetween(
+            0,
+            e.y + dy - 2,
+            360,
+            e.y + dy - 2,
+          )
+        }
+      }
+      if (e.special === 'mine')
+        fx.lineStyle(1.6, 0xff5c57).strokeCircle(
+          e.x,
+          e.y,
+          reduced ? 15 : 15 + Math.sin(e.age * 0.18) * 2,
+        )
+      if (
+        e.special === 'barge' &&
+        ((e.age > 55 && e.age < 85) || (e.age > 125 && e.age < 155))
+      )
+        fx.lineStyle(2, 0xffc25a)
+          .beginPath()
+          .arc(e.x, e.y, 28, 0.7, 2.44)
+          .strokePath()
+      const key =
+        e.special ??
+        (e.midboss
+          ? 'petrel'
+          : e.cargo
+            ? 'freighter'
+            : e.sniper
+              ? 'sniper'
+              : e.dropsPow && f.canDropPow
+                ? 'supply'
+                : 'scout')
       const bank =
-        reduced || e.sniper || e.midboss
+        reduced || e.sniper || e.midboss || e.special
           ? 0
           : -e.bank * 0.24 * Math.cos(e.age / 46)
       this.shadows[n]
@@ -468,6 +565,7 @@ export class CombatView {
           )
         fx.lineStyle(2, 0xffbe65).strokeCircle(e.x, e.y, e.midboss ? 39 : 26)
       } else if (
+        !e.special &&
         !e.sniper &&
         !e.cargo &&
         !e.midboss &&

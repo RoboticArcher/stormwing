@@ -1,3 +1,4 @@
+import { rock } from './canyon'
 import type Phaser from 'phaser'
 import { randomStream } from './flight'
 
@@ -642,6 +643,15 @@ export class Atolls {
       c.scale(2, 2)
       beacon(c, 0, 0)
     })
+    texture('railport', 280, 240, (c) => {
+      rock(c, 140, 138, 90, 48, 255)
+      rock(c, 140, 122, 54, 23, 172)
+      village(c, 101, 148, 0.9)
+      village(c, 176, 155, 0.72)
+      c.translate(140, 124)
+      c.scale(2, 2)
+      beacon(c, 0, 0)
+    })
     this.harbour = scene.add
       .image(180, 0, 'harbour')
       .setScale(0.5)
@@ -667,8 +677,17 @@ export class Atolls {
     this.scenery.sort((a, b) => a.depth - b.depth)
   }
 
-  draw(tick: number, reduced = false, wreck = 0) {
-    const t = reduced ? 0 : tick
+  private hidden = false
+  draw(tick: number, reduced = false, wreck = 0, route = 1) {
+    if (this.hidden !== route >= 4) {
+      this.hidden = route >= 4
+      this.harbour.setTexture(this.hidden ? 'railport' : 'harbour')
+      for (const s of [...this.scenery, ...this.weather, ...this.rain])
+        s.setVisible(!this.hidden)
+      this.still?.setVisible(false)
+    }
+    const shift = route >= 4 ? 0 : (route - 1) * 390
+    const t = reduced ? 0 : tick + shift
     const fade = (start: number) =>
       Math.min(1, Math.max(0, (tick - start + 150) / 300))
     for (let i = 0; i < 4; i++)
@@ -687,7 +706,7 @@ export class Atolls {
       .setY(y - 52)
       .setRotation(reduced ? -0.65 : t * 0.022)
 
-    if (this.still?.visible && reduced) return
+    if (this.hidden || (this.still?.visible && reduced)) return
     if (this.still?.visible) {
       this.still.setVisible(false)
       for (const image of this.scenery) image.setVisible(true)

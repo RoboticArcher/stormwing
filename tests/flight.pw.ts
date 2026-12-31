@@ -314,3 +314,77 @@ test('a prior Cadet clear unlocks Manta and keeps both plane bests', async ({
   await expect(page.locator('#hangar')).toContainText('Manta')
   await expect(page.locator('#routeBest')).toContainText('555')
 })
+
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+]) {
+  test(
+    'campaign map, hangar and canyon ' + width + 'x' + height,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      await expect(page.locator('#launch')).toBeEnabled()
+      await page.locator('#map').tap()
+      await expect(page.locator('#ports button:disabled')).toHaveCount(5)
+      await page.locator('#closeChart').tap()
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            const db = indexedDB.open('stormwing')
+            db.onsuccess = () => {
+              const tx = db.result.transaction('snapshots', 'readwrite')
+              const cleared = {
+                Standard: { best: 0, medals: [] },
+                Cadet: { best: 500, medals: ['Clear'] },
+              }
+              tx.objectStore('snapshots').put(
+                {
+                  exp: 5000,
+                  pilots: 6,
+                  atolls: cleared,
+                  routes: {
+                    2: cleared,
+                    3: cleared,
+                    4: cleared,
+                    5: cleared,
+                    6: cleared,
+                  },
+                },
+                'logbook:v2',
+              )
+              tx.oncomplete = () => {
+                db.result.close()
+                resolve()
+              }
+              tx.onabort = () => reject(tx.error)
+            }
+          }),
+      )
+      await page.reload()
+      await expect(page.locator('#launch')).toBeEnabled()
+      await page.locator('#map').tap()
+      await expect(page.locator('#ports .lit')).toHaveCount(6)
+      await expect(page.locator('#closeChart')).toBeInViewport({ ratio: 0.99 })
+      await page.locator('[data-route="6"]').tap()
+      await page.locator('#hangar').tap()
+      await page.locator('#needle').tap()
+      await expect(page.locator('#equip')).toHaveText('Equip Needle')
+      await page.locator('#atlas').tap()
+      await page.locator('#equip').tap()
+      await page.reload()
+      await expect(page.locator('#destination')).toContainText('Brass Canyon')
+      await expect(page.locator('#hangar')).toContainText('Atlas')
+      await page.locator('#launch').tap()
+      await expect(page.locator('#hull')).toHaveText('♥♥♥♥')
+      await page.locator('#pause').tap()
+      await expect(page.locator('#mission')).toContainText('Brass Canyon')
+      await page.locator('#home').tap()
+      await page.locator('#map').tap()
+      await page.locator('[data-route="2"]').tap()
+      await page.locator('#launch').tap()
+      await page.locator('#pause').tap()
+      await expect(page.locator('#mission')).toContainText('Coral Run')
+    },
+  )
+}

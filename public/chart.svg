@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 320" preserveAspectRatio="none">
+<defs>
+<linearGradient id="water" x2=".6" y2=".6"><stop stop-color="#083361"/><stop offset=".55" stop-color="#2498ab"/><stop offset="1" stop-color="#12627b"/></linearGradient>
+<linearGradient id="rock" x2="0" y2="1"><stop stop-color="#da975a"/><stop offset="1" stop-color="#753b46"/></linearGradient>
+<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24V0H24" fill="none" stroke="#eeffe7" opacity=".24"/></pattern>
+<g id="isle" stroke-linejoin="round"><path d="M0 0L27-22 49-19 80-35 115-14 98 2 67 0 56 19 18 13Z" fill="#efd39b" stroke="#7effe8" stroke-opacity=".4" stroke-width="10"/><path d="M4 0L27-19 49-14 80-31 108-14 92-3 62-5 53 13 20 9Z" fill="#408873"/><path d="M21 2L32-14 39-5 76-24 85-12 45 7Z" fill="#24636a"/></g>
+<g id="mesa"><path d="M0 0L40-15 89-8 100 18 124 24 110 50 82 55 37 45 14 63-17 39Z" fill="#532e40"/><path d="M0-12L40-27 89-20 100 6 124 12 110 38 82 43 37 33 14 51-17 27Z" fill="url(#rock)" stroke="#f7bf76" stroke-width="3"/><path d="M12 0L49-18 78-13 72 13 34 20Z" fill="#a55239"/></g>
+</defs>
+<path fill="url(#water)" d="M0 0H360V320H0Z"/>
+<use xlink:href="#isle" transform="translate(0 69) rotate(-26)"/><use xlink:href="#isle" transform="translate(123 70) rotate(16)"/><use xlink:href="#isle" transform="translate(234 111) rotate(-27)"/><use xlink:href="#isle" transform="translate(36 132) scale(.45)"/><use xlink:href="#isle" transform="translate(309 15) scale(.55)"/>
+<path fill="url(#rock)" stroke="#e6c683" stroke-width="4" d="M-5 135L28 163 80 151 170 166 210 142 296 162 369 121V330H-5Z"/>
+<path d="M300 140Q148 200 210 223T87 289L65 330" fill="none" stroke="#67404d" stroke-width="34"/><path d="M300 140Q148 200 210 223T87 289L65 330" fill="none" stroke="#46a3a8" stroke-width="12"/>
+<use xlink:href="#mesa" x="5" y="190"/><use xlink:href="#mesa" x="138" y="201" transform="rotate(-11 138 201)"/><use xlink:href="#mesa" x="282" y="210"/><use xlink:href="#mesa" x="160" y="315"/><use xlink:href="#mesa" x="-62" y="290"/>
+<path fill="url(#grid)" d="M0 0H360V320H0Z"/>
+</svg>

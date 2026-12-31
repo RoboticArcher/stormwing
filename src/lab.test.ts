@@ -97,7 +97,7 @@ function install(f: Flight, ...cards: Card[]) {
 }
 it('beats Breakwater faster with two evolutions under identical stationary aim', () => {
   function time(strong: boolean) {
-    const f = new Flight()
+    const f = new Flight('Standard', false, 'Kestrel', undefined, false, 3)
     f.tick = BOSS_START
     f.immunity = 10000
     if (strong)

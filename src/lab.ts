@@ -3,7 +3,8 @@ export const parts = ['Fuse', 'Coil', 'Gyro', 'Lens'] as const
 export type Weapon = (typeof weapons)[number]
 export type Part = (typeof parts)[number]
 export type Card = Weapon | Part | 'Tune' | 'Repair' | 'Rapid fire'
-export type Plane = 'Kestrel' | 'Manta'
+export const planes = ['Kestrel', 'Manta', 'Needle', 'Atlas'] as const
+export type Plane = (typeof planes)[number]
 export const ranks = ['', 'I', 'II', 'III']
 export const effects: Record<Weapon, string[]> = {
   Rockets: [

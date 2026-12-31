@@ -1,10 +1,18 @@
 import type { Difficulty, Flight } from './flight'
 
+import type { Plane } from './lab'
 export const medals = ['Clear', 'Rescue', 'Untouched']
-type Route = { mantaBest?: number; best: number; medals: string[] }
+type Route = {
+  needleBest?: number
+  atlasBest?: number
+  mantaBest?: number
+  best: number
+  medals: string[]
+}
 export interface Logbook {
   exp: number
   pilots: number
+  routes?: Record<number, Record<Difficulty, Route>>
   atolls: Record<Difficulty, Route>
 }
 export const freshLog = (): Logbook => ({
@@ -12,8 +20,32 @@ export const freshLog = (): Logbook => ({
   pilots: 0,
   atolls: { Standard: { best: 0, medals: [] }, Cadet: { best: 0, medals: [] } },
 })
-export function unlocked(log: Logbook) {
-  return Object.values(log.atolls).some((r) => r.medals.includes('Clear'))
+// Route one stays in the original v2 slot, including pre-campaign clears.
+export function page(log: Logbook, route: number) {
+  if (route === 1) return log.atolls
+  return ((log.routes ??= {})[route] ??= freshLog().atolls)
+}
+export const bestKey = (plane: Plane) =>
+  (
+    ({
+      Kestrel: 'best',
+      Manta: 'mantaBest',
+      Needle: 'needleBest',
+      Atlas: 'atlasBest',
+    }) as const
+  )[plane]
+export function available(log: Logbook, plane: Plane) {
+  return (
+    plane === 'Kestrel' ||
+    (plane === 'Manta'
+      ? unlocked(log)
+      : plane === 'Needle'
+        ? log.pilots >= 6
+        : unlocked(log, 6))
+  )
+}
+export function unlocked(log: Logbook, route = 1) {
+  return Object.values(page(log, route)).some((r) => r.medals.includes('Clear'))
 }
 export function nextGoal(log: Logbook) {
   const clear = unlocked(log)
@@ -23,6 +55,11 @@ export function nextGoal(log: Logbook) {
     goals.push({
       label: 'Needle · ' + log.pilots + '/6 pilots',
       progress: log.pilots / 6,
+    })
+  if (clear && !unlocked(log, 6))
+    goals.push({
+      label: 'Atlas · Clear route 6',
+      progress: [1, 2, 3, 4, 5].filter((i) => unlocked(log, i)).length / 6,
     })
   let threshold = 0
   for (let level = 1; level < 50; level++) {
@@ -46,13 +83,20 @@ export function nextGoal(log: Logbook) {
 export function report(
   f: Pick<
     Flight,
-    'plane' | 'difficulty' | 'tick' | 'score' | 'cleared' | 'medals' | 'rescued'
+    | 'route'
+    | 'plane'
+    | 'difficulty'
+    | 'tick'
+    | 'score'
+    | 'cleared'
+    | 'medals'
+    | 'rescued'
   >,
   log: Logbook,
   final: boolean,
 ) {
-  const route = log.atolls[f.difficulty]
-  const key = f.plane === 'Manta' ? 'mantaBest' : 'best'
+  const route = page(log, f.route)[f.difficulty]
+  const key = bestKey(f.plane)
   const previous = route[key] ?? 0
   const sectors = Math.min(4, Math.floor(f.tick / 3600))
   const earned = final ? f.medals : []

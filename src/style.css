@@ -825,7 +825,7 @@ header {
   border-radius: 9px;
   color: #ffdf79;
 }
-.hero img[src='/manta.svg'] {
+.hero img:not([src='/kestrel-poster.svg']) {
   width: 65%;
   margin: auto;
   rotate: 38deg;
@@ -1029,4 +1029,216 @@ header {
   #bay .planes button {
     padding: 4px 0;
   }
+}
+
+.route {
+  padding: 3px 5px 3px 10px;
+}
+#map {
+  flex: 1;
+  text-align: left;
+  font: 700 15px Barlow;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 2px 0;
+}
+#map small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #81edff;
+  font-size: 11px;
+}
+#map strong {
+  font-size: clamp(13px, 3.9vw, 16px);
+}
+#routeBest {
+  display: block;
+}
+#bay,
+#bay * {
+  touch-action: pan-y;
+}
+.planes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+.planes button {
+  width: 100%;
+}
+.planes img {
+  height: clamp(56px, 13dvh, 106px);
+}
+#chart {
+  width: min(94%, 420px);
+  padding: 14px 12px 3px;
+  background: linear-gradient(#154563, #051d34);
+  box-shadow:
+    inset 0 3px #92d9e330,
+    0 18px 40px #00142c80;
+}
+#chart h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px;
+}
+#lit {
+  color: #ffdf72;
+  font-size: 17px;
+}
+#atlasMap {
+  position: relative;
+  height: min(45dvh, 360px);
+  min-height: 235px;
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    linear-gradient(#0c304844, #02152b60),
+    url(/chart.svg) center/100% 100%;
+  box-shadow: inset 0 0 24px #0415268a;
+}
+#atlasMap b {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-transform: uppercase;
+  letter-spacing: 2.5px;
+  font-size: 11px;
+  text-shadow: 0 1px 4px #000;
+  white-space: nowrap;
+  color: #9ffaff;
+}
+#atlasMap b + b {
+  top: 52%;
+  color: #ffe1a5;
+}
+#links,
+#ports {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+  filter: drop-shadow(0 2px 2px #081b31);
+}
+#ports {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr 1fr;
+  padding-top: 0;
+}
+#ports button {
+  padding: 0;
+  letter-spacing: 0;
+  font-size: clamp(14px, 4vw, 19px);
+  text-shadow:
+    0 1px 4px #00152c,
+    0 2px #00152c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding-top: 13%;
+  line-height: 1.2;
+}
+#ports button:nth-child(4) {
+  grid-column: 3;
+  grid-row: 2;
+}
+#ports button:nth-child(5) {
+  grid-column: 2;
+  grid-row: 2;
+}
+#ports small {
+  display: block;
+  font: 700 12px Barlow;
+  text-transform: none;
+}
+#ports i {
+  font-style: normal;
+  background: linear-gradient(#257895, #083151);
+  border: 2px solid #9efaff;
+  box-shadow:
+    0 0 0 3px #05243b,
+    0 4px 8px #041329;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  line-height: 36px;
+  font-size: 23px;
+  margin-bottom: 6px;
+}
+#ports button:disabled {
+  color: #d1d8df;
+}
+#ports button:disabled i {
+  background: #263948;
+  border: 2px dashed #93a9b9;
+}
+#ports .lit i {
+  color: #482508;
+  text-shadow: none;
+  background: linear-gradient(#fff8b4, #ffad1f);
+  border-color: #fff298;
+  box-shadow:
+    0 0 0 3px #664824,
+    0 0 20px 5px #ffbe29;
+}
+#ports button[aria-pressed='true'] i {
+  outline: 2px solid white;
+  outline-offset: 5px;
+}
+#closeChart {
+  font-size: 18px;
+  color: #96eaff;
+}
+@media (orientation: landscape) {
+  #bay,
+  #chart {
+    width: min(90%, 665px);
+    padding-top: 8px;
+  }
+  .planes {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .planes img {
+    height: clamp(44px, 16dvh, 86px);
+  }
+  #atlasMap {
+    height: min(62dvh, 350px);
+    min-height: 206px;
+  }
+  #chart h2 {
+    font-size: 23px;
+    margin-bottom: 5px;
+  }
+  #ports button {
+    padding-top: 7%;
+    font-size: 16px;
+  }
+  #ports i {
+    width: 34px;
+    height: 34px;
+    line-height: 30px;
+    margin-bottom: 4px;
+  }
+  #closeChart {
+    min-height: 40px;
+  }
+}
+@media (max-height: 710px) and (orientation: portrait) {
+  .actions {
+    top: 83%;
+    gap: 10px;
+    width: 80%;
+  }
+  .hero {
+    top: 47%;
+    width: min(95%, 59dvh);
+  }
+}
+#hull.six {
+  font-size: 14px;
 }

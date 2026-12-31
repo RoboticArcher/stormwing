@@ -14,9 +14,19 @@ export const RING = 40
 export const PETREL_HP = 280
 export const cargo = ['shield', 'bomb'] as const
 export type Cargo = (typeof cargo)[number]
-type Pattern =
-  'v' | 'left' | 'right' | 'trio' | 'sniper' | 'supply' | 'pilot' | 'petrel'
-type Order = [second: number, pattern: Pattern, ...lanes: number[]]
+export type Pattern =
+  | 'barge'
+  | 'layer'
+  | 'train'
+  | 'v'
+  | 'left'
+  | 'right'
+  | 'trio'
+  | 'sniper'
+  | 'supply'
+  | 'pilot'
+  | 'petrel'
+export type Order = [second: number, pattern: Pattern, ...lanes: number[]]
 // Chain time stops when the sky is clear during a scheduled break.
 export function isBreak(tick: number) {
   const second = tick / 60
