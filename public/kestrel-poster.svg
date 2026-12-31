@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 400">
+<defs>
+ <linearGradient id="paint" x2=".2" y2="1"><stop stop-color="#ffb361"/><stop offset=".22" stop-color="#ff5735"/><stop offset=".7" stop-color="#df3020"/><stop offset="1" stop-color="#872237"/></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fffde2"/><stop offset=".54" stop-color="#ffedbc"/><stop offset=".55" stop-color="#9bb3b4"/><stop offset="1" stop-color="#415773"/></linearGradient>
+ <linearGradient id="glass" x2=".35" y2="1"><stop stop-color="#cffff3"/><stop offset=".28" stop-color="#47c1df"/><stop offset=".42" stop-color="#1272a2"/><stop offset="1" stop-color="#112e4d"/></linearGradient>
+ <g id="prop" fill="none" stroke="#fff9d5">
+ <ellipse rx="59" ry="151" fill="#fff" fill-opacity=".11" stroke-opacity=".35" stroke-width="2"/>
+ <path stroke-width="7" opacity=".7" d="M-57 29Q-63-94 -22-138M56-32Q64 87 25 136"/>
+ <path stroke-width="3" d="M-51-19Q-50-104 -18-133M51 20Q51 100 19 131"/>
+ <path fill="#fff" opacity=".3" stroke="none" d="M0 0L-40-102Q-18-151 12-137ZM0 0L40 102Q18 151-12 137Z"/>
+ </g>
+</defs>
+<g transform="rotate(-13 300 200)" stroke="#122b42" stroke-width="4" stroke-linejoin="round">
+<!-- Starboard wing -->
+<path fill="url(#paint)" d="M263 147L529 95Q576 92 575 110L385 199Z"/>
+<path fill="#fff0c0" stroke="none" d="M444 114L480 107 510 137 478 152Z"/>
+<path fill="#ffb239" stroke="none" d="M492 105L504 103 530 127 519 132Z"/>
+<path fill="#762735" d="M367 193L557 111 574 108 571 116 388 204Z"/>
+<!-- tail -->
+<path fill="url(#paint)" d="M85 162L43 87Q40 74 55 74H79Q91 76 107 106L135 147Z"/>
+<path fill="#fff2c2" stroke="none" d="M58 82H78L110 139 91 145Z"/>
+<path fill="#ffae22" stroke="none" d="M79 125L98 117 104 127 85 134Z"/>
+<path fill="#ba3030" d="M88 148L167 126 194 132 127 162Z"/>
+<!-- glazed cockpit -->
+<path fill="#112840" d="M181 143Q220 91 276 95Q315 98 342 149Z"/>
+<path fill="url(#glass)" d="M199 137Q219 106 251 100Q264 111 265 135ZM259 100Q289 93 305 131L274 135Q270 110 259 100ZM288 101Q315 109 330 136L313 133Q302 109 288 101Z"/>
+<path fill="#d1fff5" opacity=".8" stroke="none" d="M211 129L232 110 246 106 222 129ZM231 126L250 108 252 112 239 126ZM270 103L279 102 276 118Z"/>
+<!-- hull -->
+<path fill="url(#metal)" d="M67 150Q70 139 112 139L193 134Q288 117 386 139L385 250Q312 262 236 225L86 167Z"/>
+<path fill="url(#paint)" d="M76 147L189 136Q292 116 378 137L364 173 238 160 96 154Z"/>
+<path fill="#df3d26" stroke="none" d="M106 161L233 175 207 182 296 208 178 190 195 184Z"/>
+<path fill="#122b42" d="M174 137L190 136 199 208 182 201Z"/>
+<path fill="url(#paint)" d="M107 151L161 154 78 195Q66 199 31 184L31 176Z"/>
+<path fill="#ffbe2f" stroke="none" d="M52 171L67 166 98 183 81 191Z"/>
+<path fill="#fff3cf" d="M127 155L154 159 155 177 128 171Z" stroke-width="2"/>
+<path fill="none" d="M128 156L140 167 154 159" stroke-width="2"/>
+<!-- engine -->
+<path fill="url(#paint)" d="M308 137Q319 120 389 128L387 253Q326 258 310 241Q282 193 308 137Z"/>
+<path fill="#ffbf33" stroke="none" d="M329 132L346 130Q312 183 344 250L327 248Q295 193 329 132Z"/>
+<path fill="none" stroke="#ffecd2" stroke-width="5" d="M320 139L367 134"/>
+<ellipse cx="388" cy="190" rx="46" ry="63" fill="url(#metal)"/>
+<ellipse cx="390" cy="191" rx="39" ry="56" fill="#10243b"/>
+<ellipse cx="390" cy="191" rx="31" ry="46" fill="none" stroke="#465168" stroke-width="10" stroke-dasharray="5 6"/>
+<!-- port wing -->
+<path fill="#7c2631" d="M335 217L176 347Q139 362 74 348L68 339Z"/>
+<path fill="url(#paint)" d="M236 186Q295 181 339 211L181 338Q169 350 79 344Q53 342 76 319Z"/>
+<path fill="#fff1c3" stroke="none" d="M133 274L173 241 262 270 222 302Z"/>
+<path fill="#ffba30" stroke="none" d="M110 294L122 284 211 311 199 321Z"/>
+<path fill="none" stroke-width="1.6" opacity=".6" d="M161 347L289 245 314 230M254 268L269 275M126 282L216 311M192 225L283 255M202 215L296 245"/>
+<path fill="none" stroke="#ffdc94" stroke-width="4" d="M82 321L240 190 280 191"/>
+<path fill="#112f49" d="M202 239L252 201 297 212 251 252Z"/>
+<path fill="#ffcb39" stroke="none" d="M258 206L230 227 250 229 234 245 279 221 257 217 277 211Z"/>
+<path stroke="#ffe89d" stroke-width="3" stroke-dasharray="2 7" d="M88 332L164 338M318 148Q301 177 308 191"/>
+<use xlink:href="#prop" transform="translate(427 192) rotate(11)"/>
+<path fill="url(#paint)" d="M391 168Q430 164 453 190Q453 207 396 216Q375 205 391 168Z"/>
+<path stroke="#fff1bf" stroke-width="5" d="M398 174L427 178"/>
+</g></svg>

@@ -1,0 +1,107 @@
+import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+
+// Locate the white hit core and cyan fire in the composited frame.
+async function frame(page: Page) {
+  const { data, width, height } = PNG.sync.read(
+    await page.locator('canvas').screenshot(),
+  )
+  let sumX = 0,
+    sumY = 0,
+    count = 0,
+    cyan = 0
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x)
+      if (data[i] > 250 && data[i + 1] > 250 && data[i + 2] > 250) {
+        count++
+        sumX += x
+        sumY += y
+      }
+      if (data[i] < 100 && data[i + 1] > 210 && data[i + 2] > 220) cyan++
+    }
+  return {
+    x: (sumX / count / width) * 360,
+    y: (sumY / count / height) * 480,
+    cyan,
+  }
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+]) {
+  test('flight and re-grip ' + width + 'x' + height, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Launch' }).tap()
+    const field = (await page.locator('#field').boundingBox())!
+    const pad = (await page.locator('#pad').boundingBox())!
+    expect(field.width / field.height).toBeCloseTo(0.75, 2)
+    if (width < height) {
+      expect(pad.y).toBeGreaterThanOrEqual(field.y + field.height - 1)
+      expect(pad.height).toBeGreaterThanOrEqual(112)
+    } else expect(pad.x).toBeGreaterThanOrEqual(field.x + field.width - 1)
+    await expect.poll(async () => (await frame(page)).cyan).toBeGreaterThan(5)
+    const initial = await frame(page)
+    expect(Math.abs(initial.x - 180)).toBeLessThan(4)
+    expect(Math.abs(initial.y - 380)).toBeLessThan(4)
+
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      x = 0,
+      y = 0,
+    ) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    const x = pad.x + pad.width * 0.45,
+      y = pad.y + pad.height * 0.6
+    await touch('touchStart', x, y)
+    await touch('touchMove', x + 34, y - 38)
+    await touch('touchEnd')
+    await expect.poll(async () => (await frame(page)).x).toBeGreaterThan(200)
+    const moved = await frame(page)
+    expect(moved.y).toBeLessThan(360)
+    await page.touchscreen.tap(x - 52, y + 32)
+    await page.touchscreen.tap(field.x + 40, field.y + 40)
+    const held = await frame(page)
+    expect(Math.abs(held.x - moved.x)).toBeLessThan(2)
+    expect(Math.abs(held.y - moved.y)).toBeLessThan(2)
+
+    await page.setViewportSize({ width: height, height: width })
+    await expect(page.locator('#status')).toHaveText('Paused')
+    await expect(page.locator('#overlay')).toBeVisible()
+    await page.locator('#pad').tap()
+    await expect(page.locator('#overlay')).toBeHidden({ timeout: 12000 })
+    expect(Math.abs((await frame(page)).x - moved.x)).toBeLessThan(4)
+    await page.locator('#pause').tap()
+    await page.locator('#home').tap()
+    await expect(page.locator('#launch')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
+test('offline launch with saved left-handed controls', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/')
+  await page.locator('#controls').tap()
+  await page.locator('#hand').selectOption('left')
+  await page.getByText('Done').tap()
+  await expect(page.locator('body')).toHaveClass(/left/)
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await context.setOffline(true)
+  await page.reload()
+  await page.locator('#launch').tap()
+  await expect(page.locator('body')).toHaveClass(/left/)
+  expect((await page.locator('#pad').boundingBox())!.x).toBe(0)
+  await expect.poll(async () => (await frame(page)).cyan).toBeGreaterThan(5)
+})

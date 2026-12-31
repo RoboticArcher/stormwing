@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 2400 1000" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#095399"/><stop offset=".41" stop-color="#139bd1"/><stop offset=".69" stop-color="#8ae4e3"/><stop offset=".7" stop-color="#ffefb4"/><stop offset=".701" stop-color="#24bfc9"/><stop offset="1" stop-color="#075284"/></linearGradient>
+<g id="cloud">
+<path fill="#fff6d4" d="M0 302V24Q140-47 205 80Q306 31 352 150Q407 123 433 199Q529 182 556 255Q624 241 651 285L763 301Z"/>
+<path fill="#d6eff0" d="M0 302V51Q152-20 194 120Q294 44 340 167Q385 147 426 218Q521 199 543 264Q608 252 641 293L722 301Z"/>
+<path fill="#98d5e8" d="M0 301V130Q112 60 154 201Q213 132 289 209Q352 201 375 255Q426 223 490 282L605 302Z"/>
+<path fill="#65b6d8" d="M0 301V235Q79 161 155 261Q215 242 238 278L450 302Z"/>
+</g>
+<g id="rock">
+<path fill="#226181" d="M0 320L55 146 108 128 147 17 206 0 240 36 257 125 308 148 353 252 383 246 422 319Z"/>
+<path fill="#163f61" d="M0 320L55 146 108 128 147 17 196 15 123 253 157 233 142 309 235 151 215 308 296 181 292 267 351 262 341 313Z"/>
+<path fill="#388f87" d="M44 181L56 135 102 117 137 28 175 4 203 0 228 10 249 52 205 34 175 60 151 51 111 172 89 151ZM232 148L252 109 303 130 327 168 281 148 261 176Z"/>
+<path fill="#8fbe69" d="M127 51L143 16 177 0 213 0 236 23 204 14 187 30 167 20Z"/>
+<path fill="#1b7d77" d="M0 320L38 255 66 270 96 244 137 293 220 282 255 259 307 276 354 239 392 243 420 301 457 321Z"/>
+<path fill="#80bb75" d="M25 286L38 255 66 270 96 244 121 271 86 267 76 283ZM295 285L354 239 392 243 405 271 366 256 361 271 352 262Z"/>
+<path fill="#ffe3a4" d="M-42 328L80 311 221 322 392 308 492 328Z"/>
+<path fill="#74efdc" d="M-74 331L394 325 550 337 97 339Z"/>
+</g>
+<g id="tower">
+<path fill="#fff2cd" d="M-17 0L-9-94H9L17 0Z"/>
+<path fill="#ef5034" d="M-14-33L-12-56H12L14-33ZM-10-75L-9-94H9L10-75Z"/>
+<path fill="#133851" d="M-15-92V-99H-10V-115L0-124 10-115V-99H15V-92ZM-4-17H4V0H-4Z"/>
+<path fill="#ffd94f" d="M-6-112H6V-101H-6Z"/>
+<path stroke="#ffedac" stroke-width="2" d="M-42-106H42"/>
+</g>
+<pattern id="waves" width="440" height="116" patternUnits="userSpaceOnUse">
+<path fill="#baffee" opacity=".65" d="M0 9L102 7 155 10 64 11ZM163 88L232 85 271 88ZM115 97L185 94 165 98ZM310 34L365 31 429 35ZM256 43L296 41 333 44ZM55 68L93 65 117 68Z"/>
+<path fill="#074e7e" opacity=".25" d="M39 37L166 25 335 32 170 33ZM310 73L425 68 399 77ZM10 104L96 101 66 109Z"/>
+</pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0H2400V1000H0Z"/>
+<g fill="#b4ffff" opacity=".13"><path d="M1300 650L394 0H712ZM1300 650L0 78V0H150ZM1300 650L1957 0H2060ZM1300 650L2400 83V291Z"/></g>
+<g stroke="#e6ffff" fill="none" opacity=".55">
+<path stroke-width="3" d="M710 392Q866 218 1110 93M1241 64Q1511 105 1663 267"/>
+<path stroke-width="1.5" d="M710 401Q874 220 1110 93M1241 64Q1511 100 1663 258"/>
+</g>
+<g fill="#0b507b">
+<path id="gull" d="M0 0Q16-9 28 1Q33-10 52-11Q36-6 29 9Q14-1 0 0"/>
+<use xlink:href="#gull" transform="translate(1310 321) scale(.64)"/>
+<use xlink:href="#gull" transform="translate(1360 293) scale(.45)"/>
+<use xlink:href="#gull" transform="translate(1283 301) scale(.36)"/>
+</g>
+<circle cx="1300" cy="600" r="105" fill="#fff4bb"/>
+<use xlink:href="#cloud" transform="translate(0 53) scale(1.7 1.42)"/>
+<use xlink:href="#cloud" transform="translate(2400 120) scale(-1.67 1.09)"/>
+<use xlink:href="#cloud" transform="translate(0 185) scale(1.63 1.7)"/>
+<use xlink:href="#cloud" transform="translate(2400 130) scale(-1.7 1.88)"/>
+<use xlink:href="#cloud" transform="translate(760 476) scale(.81 .73)"/>
+<use xlink:href="#cloud" transform="translate(1650 433) scale(-.73 .87)"/>
+<path fill="#478eac" d="M450 703L810 489 1040 572 1110 650 1162 660 1200 697 1315 694 1378 628 1404 653 1460 594 1534 605 1777 491 2244 703Z"/>
+<path fill="url(#waves)" d="M0 701H2400V1000H0Z"/>
+<use xlink:href="#rock" transform="translate(510 231) scale(1.25 1.6)"/>
+<use xlink:href="#rock" transform="translate(2023 227) scale(-1.53 1.53)"/>
+<use xlink:href="#rock" transform="translate(877 566) scale(.58 .62)"/>
+<use xlink:href="#rock" transform="translate(1544 591) scale(-.78 .7)"/>
+<use xlink:href="#tower" transform="translate(1383 629) scale(.83)"/>
+<use xlink:href="#rock" transform="translate(0 342) scale(1.99 1.54)"/>
+<use xlink:href="#rock" transform="translate(2400 461) scale(-1.8 1.14)"/>
+<use xlink:href="#cloud" transform="translate(0 644) scale(1.62 1.33)"/>
+<use xlink:href="#cloud" transform="translate(2400 717) scale(-1.61 1.08)"/>
+</svg>

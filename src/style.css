@@ -1,0 +1,359 @@
+@import '@fontsource/barlow-condensed/latin-900.css';
+@import '@fontsource/barlow/latin-700.css';
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: none;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: #082237;
+  color: #fff9dc;
+  font:
+    700 16px Barlow,
+    sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+main {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+section {
+  position: absolute;
+  inset: 0;
+}
+.sky {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(transparent 71%, #03214294),
+    url(/atolls.svg) center / max(100vw, 240dvh) 100%;
+}
+.brand,
+.hero,
+.actions {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.brand {
+  top: 21%;
+  width: min(94%, 82dvh);
+  transform: translate(-50%, -50%) rotate(-5deg);
+  filter: drop-shadow(0 6px 0 #04375848);
+}
+.brand img {
+  width: 34%;
+  margin-bottom: -2.7%;
+}
+h1 {
+  margin: 0;
+  font:
+    900 158px 'Barlow Condensed',
+    sans-serif;
+  stroke-linejoin: round;
+}
+h1 svg,
+.hero img {
+  display: block;
+  width: 100%;
+}
+.hero {
+  top: 51%;
+  width: min(101%, 70dvh);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .hero img {
+    animation: fly 4s ease-in-out infinite;
+  }
+  @keyframes fly {
+    50% {
+      transform: translateY(-2%) rotate(1deg);
+    }
+  }
+}
+.actions {
+  top: 85%;
+  width: min(70%, 330px, 55dvh);
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+button,
+h2 {
+  font:
+    900 23px 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: inherit;
+}
+button {
+  background: none;
+  border: none;
+  min-height: 46px;
+  padding: 0 16px;
+  cursor: pointer;
+}
+.gold {
+  width: 100%;
+  font-size: clamp(22px, 4dvh, 32px);
+  color: #0c2d46;
+  background: linear-gradient(#ffdf59, #ffb21e);
+  border: 3px solid #102c43;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 3px #fff39c,
+    0 5px #b75b18,
+    0 8px #09273f,
+    0 14px 14px #00325166;
+  min-height: clamp(52px, 8dvh, 70px);
+  transform: skew(-8deg);
+}
+.gold:active {
+  transform: translateY(4px) skew(-8deg);
+}
+#launch:not(:disabled):after {
+  content: '❯❯';
+  font: 900 0.65em sans-serif;
+  letter-spacing: -4px;
+  margin-left: 14px;
+  vertical-align: 10%;
+}
+.settings {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-shadow: 0 2px 3px #042b46;
+  font:
+    700 15px Barlow,
+    sans-serif;
+}
+.settings svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+@media (min-aspect-ratio: 11/10) {
+  .brand {
+    left: 28%;
+    top: 33%;
+    width: min(47%, 95dvh);
+  }
+  .hero {
+    left: 74%;
+    top: 45%;
+    width: min(52%, 103dvh);
+  }
+  .actions {
+    left: 28%;
+    top: 72%;
+    width: min(33%, 320px);
+    gap: 12px;
+  }
+}
+dialog {
+  width: min(92%, 370px);
+  background: #0c3048;
+  color: inherit;
+  border: 2px solid #719aab;
+  border-radius: 16px;
+  padding: 20px 24px;
+  text-align: center;
+}
+dialog::backdrop {
+  background: #061c32ba;
+}
+h2 {
+  margin: 0 0 12px;
+  font-size: 30px;
+}
+label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 55px;
+}
+select {
+  background: #164966;
+  color: white;
+  border: 1px solid #6996ae;
+  border-radius: 6px;
+  font: inherit;
+  padding: 8px;
+}
+input {
+  width: 26px;
+  height: 26px;
+  accent-color: #ffc229;
+}
+form {
+  margin: 14px 0 10px;
+}
+#flight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: 100%;
+  height: 50px;
+  font-size: 14px;
+  color: #9ad2dd;
+}
+header img {
+  width: 56px;
+}
+strong {
+  font: 900 22px 'Barlow Condensed';
+  text-transform: uppercase;
+  color: #fff8d9;
+  letter-spacing: 1px;
+}
+#pause {
+  font: 700 20px sans-serif;
+  color: #ffce45;
+}
+#field {
+  position: relative;
+  width: min(
+    100%,
+    (100dvh - 162px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) *
+      0.75
+  );
+  aspect-ratio: 3/4;
+  flex: none;
+  overflow: hidden;
+}
+canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+#pad {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(#77bdd831 1px, transparent 1.3px) center / 18px 18px,
+    #0e314b;
+  border: 1px solid #35617a;
+  color: #b7dce9;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 13px;
+}
+#pad span {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+#pad span:before,
+#pad span:after {
+  content: '‹';
+  font-size: 26px;
+  color: #ffca34;
+}
+#pad span:after {
+  content: '›';
+}
+#pad i {
+  position: absolute;
+  display: none;
+  width: 76px;
+  height: 76px;
+  border: 2px solid #ffcd48;
+  border-radius: 50%;
+  background: #ffc53224;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#pad.active i {
+  display: block;
+}
+#pad.active span {
+  opacity: 0;
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  background: #06213ccb;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#home {
+  font-size: 17px;
+  color: #ffd158;
+}
+@media (orientation: landscape) {
+  #flight {
+    flex-direction: row;
+  }
+  .left #flight {
+    flex-direction: row-reverse;
+  }
+  header {
+    flex: 1;
+    flex-direction: column;
+    height: 65%;
+    text-align: center;
+  }
+  #pad {
+    height: 100%;
+  }
+  #field {
+    height: 100%;
+    width: auto;
+    max-width: 61%;
+    max-height: 81.333vw;
+  }
+}
+@media (min-aspect-ratio: 11/10) {
+  .hero {
+    width: min(49%, 102dvh);
+    left: 75%;
+  }
+  .settings {
+    background: #05253ccc;
+    border-radius: 24px;
+    padding: 0 22px;
+  }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 5/4) {
+  #field {
+    width: 60%;
+    height: auto;
+    max-height: none;
+  }
+  #pad span {
+    font-size: 11px;
+    gap: 1px;
+  }
+  header img {
+    width: 45px;
+  }
+  strong {
+    font-size: 17px;
+  }
+}

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b2b45" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Stormwing</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <section id="title">
+        <div class="sky"></div>
+        <div class="brand">
+          <img src="/badge.svg" alt="" />
+          <h1>
+            <svg viewBox="0 0 640 155" role="img" aria-label="Stormwing">
+              <defs>
+                <linearGradient id="cream" x2="0" y2="1">
+                  <stop offset=".55" stop-color="#fffce7" />
+                  <stop offset=".56" stop-color="#ffedbc" />
+                  <stop offset="1" stop-color="#ffc665" />
+                </linearGradient>
+                <text
+                  id="word"
+                  x="33"
+                  y="121"
+                  textLength="602"
+                  lengthAdjust="spacingAndGlyphs"
+                  transform="skewX(-12)"
+                >
+                  STORMWING
+                </text>
+              </defs>
+              <use
+                href="#word"
+                y="11"
+                fill="#08233e"
+                stroke="#08233e"
+                stroke-width="16"
+              />
+              <use
+                href="#word"
+                y="5"
+                fill="#216284"
+                stroke="#08233e"
+                stroke-width="15"
+              />
+              <use
+                href="#word"
+                fill="url(#cream)"
+                stroke="#0b304f"
+                stroke-width="11"
+                paint-order="stroke"
+              />
+            </svg>
+          </h1>
+        </div>
+        <div class="hero">
+          <img src="/kestrel-poster.svg" alt="Kestrel courier plane" />
+        </div>
+        <div class="actions">
+          <button class="gold" id="launch" disabled>Loading…</button>
+          <button class="settings" id="controls">
+            <svg viewBox="0 0 24 24">
+              <path d="M2 7H8M13 7H22M2 17H13M18 17H22" />
+              <circle cx="10" cy="7" r="3" />
+              <circle cx="16" cy="17" r="3" /></svg
+            >Controls
+          </button>
+        </div>
+      </section>
+      <dialog id="prefs">
+        <h2>Flight controls</h2>
+        <label
+          >Landscape pad<select id="hand">
+            <option value="right">Right</option>
+            <option value="left">Left</option>
+          </select></label
+        >
+        <label
+          >Sensitivity<select id="gain">
+            <option value="0.75">Low</option>
+            <option value="1">Normal</option>
+            <option value="1.25">High</option>
+          </select></label
+        >
+        <label>Reduce motion<input type="checkbox" id="reduce" /></label>
+        <form method="dialog"><button class="gold">Done</button></form>
+      </dialog>
+      <section id="flight" hidden>
+        <header>
+          <img src="/badge.svg" alt="" /><strong>Kestrel</strong
+          ><span>Twin guns · Lv1</span
+          ><button id="pause" aria-label="Pause">Ⅱ</button>
+        </header>
+        <div id="field">
+          <div id="overlay" hidden>
+            <h2 id="status">Paused</h2>
+            <button id="home">Return to title</button>
+          </div>
+        </div>
+        <div id="pad"><span id="hint">Drag to steer</span><i></i></div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "stormwing",
+  "version": "1.0.0",
+  "description": "Stormwing: top-down plane shooter for iPhone",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node cache-shell.mjs",
+    "smoke": "playwright test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RoboticArcher/stormwing.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/RoboticArcher/stormwing/issues"
+  },
+  "homepage": "https://github.com/RoboticArcher/stormwing#readme",
+  "dependencies": {
+    "@fontsource/barlow": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
