@@ -1,8 +1,11 @@
+import type { Difficulty } from './flight'
 export interface Controls {
   hand: 'left' | 'right'
   gain: number
   reduce: boolean
   button?: boolean
+  autoBomb?: boolean
+  difficulty?: Difficulty
   volume?: number
 }
 
@@ -34,9 +37,8 @@ export async function saveControls(controls: Controls) {
   }
 }
 
-const recordKey = 'score-attack:kestrel:v1'
-
-export async function recordScore(score: number) {
+export async function recordScore(score: number, difficulty: Difficulty) {
+  const recordKey = 'sunlit-atolls:kestrel:' + difficulty + ':v1'
   const tx = (await db).transaction('snapshots', 'readwrite')
   const store = tx.objectStore('snapshots')
   return new Promise<number>((resolve, reject) => {

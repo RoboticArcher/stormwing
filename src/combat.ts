@@ -1,3 +1,4 @@
+import { RING, RESCUE_TICKS, PETREL_HP } from './atolls'
 import Phaser from 'phaser'
 import type { Flight, Cue } from './flight'
 
@@ -131,6 +132,123 @@ function artwork(scene: Phaser.Scene) {
       }
     })
   }
+  // Petrel's gull wings wrap around two armoured radial engines.
+  texture('petrel', 144, (c) => {
+    const metal = c.createLinearGradient(-17, 0, 17, 0)
+    ;['#111934', '#7e7b9b', '#ece0d8', '#7e7898', '#3a3857', '#161832'].forEach(
+      (v, i) => metal.addColorStop(i / 5, v),
+    )
+    const red = c.createLinearGradient(0, -24, 0, 22)
+    ;['#421e46', '#a3254e', '#fe6041', '#ffb16a'].forEach((v, i) =>
+      red.addColorStop(i / 3, v),
+    )
+    for (let side = 0; side < 2; side++) {
+      c.scale(-1, 1)
+      shape(
+        c,
+        'M0 -20L25 -39L35 -37L31 -21L56 -15L66 -23L69 -5L59 18L42 23L0 13Z',
+        '#292b48',
+        2.5,
+      )
+      shape(c, 'M12 -14L29 -35L25 -13L60 -8L64 -13L55 13L35 17L13 9Z', red)
+      shape(c, 'M40 -10L55 -7L49 7L39 10Z', '#653458', 1)
+      shape(c, 'M47 -9L52 -8L46 8L41 9ZM58 -8L61 -9L54 11L50 12Z', '#ffb749', 0)
+      shape(c, 'M44 13L55 10L54 13L44 16Z', '#ffdb96', 0)
+      c.save()
+      c.translate(31, 0)
+      shape(
+        c,
+        'M-11 -18L-7 -26H7L12 -18L14 12L7 26L0 29L-9 24L-14 12Z',
+        metal,
+        2,
+      )
+      shape(c, 'M-9 -12L-6 -21H6L9 -12Z', '#2a213c')
+      for (let i = -1; i <= 1; i++)
+        shape(c, `M${i * 4 - 1} -18h2v6h-2Z`, '#ff935a', 0)
+      shape(c, 'M-11 8H11L7 22L0 26L-7 21Z', red)
+      for (const [r, color] of [
+        [12, ink],
+        [10, '#ab99ae'],
+        [8, '#35233b'],
+        [5, '#f6423a'],
+        [3, '#ffcf76'],
+      ] as const) {
+        c.fillStyle = color
+        c.beginPath()
+        c.arc(0, 1, r, 0, Math.PI * 2)
+        c.fill()
+      }
+      for (let j = 0; j < 8; j++) {
+        c.rotate(Math.PI / 4)
+        c.fillStyle = '#ffe7b7'
+        c.fillRect(-0.7, -9, 1.4, 1.4)
+      }
+      c.restore()
+    }
+    shape(c, 'M0 -41L15 -19L18 8L11 29L0 36L-11 29L-18 8L-15 -19Z', metal, 2.5)
+    shape(c, 'M0 -32L12 -13L11 -6L0 -11L-11 -6L-12 -13Z', red)
+    shape(c, 'M-14 -3L0 -8L14 -3L9 12L0 18L-9 12Z', '#211630', 2)
+    shape(c, 'M-11 0L0 -5L11 0L6 8L0 12L-6 8Z', red, 0)
+    shape(c, 'M-9 0L0 -3L9 0L0 5Z', '#fff2a3', 0)
+    shape(c, 'M-6 20L0 23L6 20V37L0 41L-6 37Z', metal, 2)
+    shape(c, 'M-5 32H5V36H-5Z', '#ff5d38', 0)
+  })
+  texture('freighter', 64, (c) => {
+    shape(
+      c,
+      'M-26 -16L-9 -9L0 -19L9 -9L26 -16L30 8L17 14L0 20L-17 14L-30 8Z',
+      '#3b3053',
+      2,
+    )
+    for (let i = 0; i < 2; i++) {
+      c.scale(-1, 1)
+      shape(c, 'M15 -7L24 -12L27 6L14 11Z', '#ffc54e')
+      shape(c, 'M15 -2L26 -6V-2L15 3Z', '#512849', 0)
+      shape(c, 'M10 -15L16 -19L20 -15V13L14 17L10 12Z', '#837d98')
+      shape(c, 'M12 -9H18V8H12Z', '#262742')
+      shape(c, 'M12 9H18L16 14H14Z', '#ff7859', 0)
+    }
+    shape(c, 'M-10 -13H10L12 8L6 21H-6L-12 8Z', '#e88723', 2)
+    shape(c, 'M-8 -11H8V6H-8Z', '#ffde6d', 0)
+    shape(c, 'M0 -10L7 -3L0 4L-7 -3Z', ink, 0)
+    shape(c, 'M-7 10H7L4 15H-4Z', '#ff4935')
+  })
+  for (const [name, color, icon] of [
+    [
+      'rapid',
+      '#8bfaff',
+      'M-7 6L0 0L7 6V1L0 -5L-7 1ZM-7 -2L0 -8L7 -2V-6L0 -12L-7 -6Z',
+    ],
+    ['bomb', '#ffa2ea', 'M0 -9L7 0L0 9L-7 0Z'],
+    ['shield', '#76ffc1', 'M0 -8L7 -5Q7 5 0 9Q-7 5 -7 -5Z'],
+  ])
+    texture(name, 38, (c) => {
+      shape(c, 'M0 -17L17 0L0 17L-17 0Z', color, 2)
+      shape(c, 'M-13 0L0 -13L13 0L0 -9Z', '#fffbd4', 0)
+      shape(c, icon, ink, 0)
+    })
+  texture('raft', 64, (c) => {
+    c.fillStyle = '#092a44ad'
+    c.beginPath()
+    c.ellipse(2, 5, 18, 13, 0, 0, Math.PI * 2)
+    c.fill()
+    shape(
+      c,
+      'M-15 4Q-15 -10 0 -10Q15 -10 15 4Q13 15 0 15Q-13 15 -15 4Z',
+      '#ff922b',
+      2,
+    )
+    shape(c, 'M-11 3Q-10 -6 0 -6Q10 -6 11 3Q8 9 0 9Q-8 9 -11 3Z', '#833837')
+    shape(c, 'M-4 10H4V14H-4ZM10 0H14V5H10ZM-14 0H-10V5H-14Z', '#fff4be', 0)
+    shape(c, 'M-6 6L-11 0L-8 -3L-4 0H4L10 -9L13 -7L8 5Z', '#ffe1a1')
+    shape(c, 'M-6 -5Q0 -13 6 -5V0Q0 7 -6 0Z', '#fff2c0')
+    shape(c, 'M-5 -4H5V-1H-5Z', '#267b94')
+    shape(c, 'M-19 16H19V29H-19Z', ink, 0)
+    c.fillStyle = '#89ffd1'
+    c.font = 'bold 11px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('SOS', 0, 26)
+  })
   texture('round', 14, (c) => {
     for (const [r, color] of [
       [6.5, ink],
@@ -155,6 +273,8 @@ function artwork(scene: Phaser.Scene) {
 }
 
 export class CombatView {
+  private exhaust: Phaser.GameObjects.Image[]
+  private raft: Phaser.GameObjects.Image
   private lines: Phaser.GameObjects.Graphics
   private effects: Phaser.GameObjects.Graphics
   private fleet: Phaser.GameObjects.Image[]
@@ -167,6 +287,11 @@ export class CombatView {
   private active?: Flight
   constructor(scene: Phaser.Scene) {
     artwork(scene)
+    this.raft = scene.add
+      .image(0, 0, 'raft')
+      .setDepth(1.5)
+      .setScale(0.5)
+      .setVisible(false)
     this.lines = scene.add.graphics().setDepth(1)
     const sprites = (count: number, key: string, depth: number) =>
       Array.from({ length: count }, () =>
@@ -176,6 +301,7 @@ export class CombatView {
           .setScale(0.5)
           .setVisible(false),
       )
+    this.exhaust = sprites(4, 'smoke', 2.5)
     this.shadows = sprites(40, 'scout', 0)
     for (const shadow of this.shadows)
       shadow.setTintFill(0x001837).setAlpha(0.29)
@@ -194,12 +320,42 @@ export class CombatView {
     }
     const g = this.lines.clear()
     const fx = this.effects.clear()
+    const p = f.pilot
+    this.raft.setVisible(!!p)
+    if (p) {
+      this.raft.setPosition(p.x, p.y)
+      g.fillStyle(0x003f42, 0.32).fillCircle(p.x, p.y, RING)
+      g.lineStyle(5, 0x062842).strokeCircle(p.x, p.y, RING)
+      g.lineStyle(2, 0x72ffbc).strokeCircle(p.x, p.y, RING)
+      if (p.held)
+        g.lineStyle(5, 0xffef82)
+          .beginPath()
+          .arc(
+            p.x,
+            p.y,
+            RING,
+            -Math.PI / 2,
+            (Math.PI * 2 * p.held) / RESCUE_TICKS - Math.PI / 2,
+          )
+          .strokePath()
+    }
+    for (const puff of this.exhaust) puff.setVisible(false)
     let n = 0
     for (const e of f.enemies) {
-      if (e.hp <= 0 || e.y < -26) continue
-      const key = e.sniper ? 'sniper' : e.supply ? 'supply' : 'scout'
+      if (e.hp <= 0 || e.y < -45) continue
+      const key = e.midboss
+        ? 'petrel'
+        : e.cargo
+          ? 'freighter'
+          : e.sniper
+            ? 'sniper'
+            : e.dropsPow
+              ? 'supply'
+              : 'scout'
       const bank =
-        reduced || e.sniper ? 0 : -e.bank * 0.24 * Math.cos(e.age / 46)
+        reduced || e.sniper || e.midboss
+          ? 0
+          : -e.bank * 0.24 * Math.cos(e.age / 46)
       this.shadows[n]
         .setTexture(key)
         .setVisible(true)
@@ -211,20 +367,50 @@ export class CombatView {
         .setTexture(key)
         .setAngle(bank)
         .setPosition(e.x, e.y)
-      if (e.flash && !reduced) sprite.setTintFill(0xffb766)
+      if (e.midboss) {
+        g.fillStyle(0x101832).fillRoundedRect(e.x - 43, e.y - 48, 86, 8, 3)
+        g.fillStyle(0xff7957).fillRect(
+          e.x - 41,
+          e.y - 46,
+          (82 * e.hp) / PETREL_HP,
+          4,
+        )
+        if (e.hp < PETREL_HP / 2) {
+          const x = e.x + 31
+          fx.fillStyle(0x231830, 0.85).fillCircle(x, e.y, 10)
+          fx.lineStyle(2, 0xff8546).lineBetween(x - 5, e.y + 6, x + 3, e.y - 5)
+          if (!reduced)
+            this.exhaust.forEach((puff, i) => {
+              const t = ((e.age + i * 9) % 36) / 36
+              puff
+                .setVisible(true)
+                .setAlpha(0.82 * (1 - t))
+                .setScale(0.18 + 0.34 * t)
+                .setPosition(x + 9 * Math.sin(t * 5), e.y - 15 - 50 * t)
+            })
+        }
+        if (!reduced)
+          for (const side of [-1, 1]) {
+            fx.lineStyle(1.8, 0xffca74)
+              .beginPath()
+              .arc(e.x + 31 * side, e.y + 1, 7, e.age * 0.14, e.age * 0.14 + 3)
+              .strokePath()
+          }
+      }
+      if (e.flash && !reduced && !e.midboss) sprite.setTintFill(0xffb766)
       else sprite.clearTint()
-      if (e.sniper && e.age >= 48 && e.age <= 146) {
-        const locked = e.age >= 72
+      if (e.warning) {
+        const locked = e.warning >= 72
         const dx = Math.cos(e.angle),
           dy = Math.sin(e.angle)
-        g.lineStyle(locked ? 6 : 3, 0x400e35, 0.4).lineBetween(
+        fx.lineStyle(locked ? 6 : 3, 0x400e35, 0.4).lineBetween(
           e.x,
           e.y,
           e.x + dx * 620,
           e.y + dy * 620,
         )
         for (let d = 0; d < 620; d += 16)
-          g.lineStyle(
+          fx.lineStyle(
             locked ? 2 : 1.5,
             locked ? 0xff5e67 : 0xffdb81,
           ).lineBetween(
@@ -233,12 +419,14 @@ export class CombatView {
             e.x + (d + 11) * dx,
             e.y + (d + 11) * dy,
           )
-        g.lineStyle(2, 0xffbe65).strokeCircle(e.x, e.y, 26)
+        fx.lineStyle(2, 0xffbe65).strokeCircle(e.x, e.y, e.midboss ? 39 : 26)
       } else if (
         !e.sniper &&
+        !e.cargo &&
+        !e.midboss &&
         e.age >= 44 &&
         e.age < 66 &&
-        (e.supply || f.tick >= 420)
+        (e.dropsPow || f.tick >= 420)
       ) {
         g.fillStyle(0xff855c).fillCircle(e.x, e.y + 12, 2 + (e.age - 44) / 6)
       }
@@ -249,7 +437,10 @@ export class CombatView {
     }
     n = 0
     for (const c of f.chips)
-      this.pickups[n++].setVisible(true).setPosition(c.x, c.y)
+      this.pickups[n++]
+        .setTexture(c.cargo ?? 'pow')
+        .setVisible(true)
+        .setPosition(c.x, c.y)
     while (n < this.pickups.length && this.pickups[n].visible)
       this.pickups[n++].setVisible(false)
     n = 0
@@ -262,6 +453,10 @@ export class CombatView {
     while (n < this.rounds.length && this.rounds[n].visible)
       this.rounds[n++].setVisible(false)
 
+    if (f.shield) {
+      fx.fillStyle(0x4effb3, 0.17).fillCircle(f.x, f.y, 28)
+      fx.lineStyle(2, 0x75ffb9).strokeCircle(f.x, f.y, 28)
+    }
     if (f.immunity) fx.lineStyle(2, 0xffed9f, 0.85).strokeCircle(f.x, f.y, 26)
     if (f.burst) {
       fx.lineStyle(3, 0x67ffff).strokeCircle(f.x, f.y, 30)
@@ -279,9 +474,18 @@ export class CombatView {
     }
     for (const event of f.cues) {
       if (
-        ['kill', 'hit', 'bomb', 'graze', 'power', 'burst', 'chip'].includes(
-          event.name,
-        )
+        [
+          'kill',
+          'hit',
+          'bomb',
+          'graze',
+          'power',
+          'burst',
+          'chip',
+          'rescue',
+          'supply',
+          'block',
+        ].includes(event.name)
       )
         this.sparks.push(event)
     }

@@ -67,6 +67,13 @@
           <img src="/kestrel-poster.svg" alt="Kestrel courier plane" />
         </div>
         <div class="actions">
+          <div class="route">
+            <strong>Sunlit Atolls</strong>
+            <select id="difficulty" aria-label="Difficulty">
+              <option>Standard</option>
+              <option>Cadet</option>
+            </select>
+          </div>
           <button class="gold" id="launch" disabled>Loading…</button>
           <button class="settings" id="controls">
             <svg viewBox="0 0 24 24">
@@ -106,6 +113,9 @@
             max="100"
             value="60"
         /></label>
+        <label
+          >Cadet auto bombs<input type="checkbox" id="auto" checked
+        /></label>
         <label>Reduce motion<input type="checkbox" id="reduce" /></label>
         <form method="dialog"><button class="gold">Done</button></form>
       </dialog>
@@ -114,7 +124,7 @@
           <div class="stats">
             <strong id="score">000000</strong>
             <span id="chain">×1</span>
-            <strong id="clock">1:00</strong>
+            <strong id="clock">5:00</strong>
             <span id="hull" aria-label="Hull">♥♥♥</span>
             <span id="bombs">◆ 2</span>
           </div>
@@ -126,25 +136,30 @@
               <b id="coil">Lightning</b><meter id="charge" max="100"></meter>
             </div>
           </div>
+          <div class="routeLine">
+            <span id="sector"></span><span id="buff"></span
+            ><span id="rescued"></span>
+          </div>
           <button id="pause" aria-label="Pause">Ⅱ</button>
         </header>
         <div id="field">
           <div id="overlay" hidden>
             <h2 id="status">Paused</h2>
             <div id="brief">
-              <strong>60-second score attack</strong>
+              <strong id="mission"></strong>
               <p>
-                Protect the white core. Dodge coral rounds and move off locked
-                red lines.
+                Protect the white core. Leave locked red lines and skim rounds
+                to charge lightning.
               </p>
               <p>
-                Skim rounds to charge lightning. Collect two gold POW chips per
-                gun level.
+                Collect two POW chips per level. Gold transports drop rapid
+                fire, shields or bombs.
               </p>
               <p>
-                Every ten kills raises your multiplier. Chain kills within 2.5
-                seconds.
+                Keep your core inside each green SOS ring for 0.7 seconds to
+                rescue a pilot.
               </p>
+              <p id="rules"></p>
             </div>
             <div id="results" hidden>
               <strong id="total"></strong>

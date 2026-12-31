@@ -78,6 +78,19 @@ export class Engine {
           if (!exploded) tone(155, 29, 0.22, 0.16, 'triangle')
           exploded = true
           break
+        case 'rescue':
+          tone(520, 1560, 0.52, 0.13, 'triangle')
+          tone(780, 2340, 0.55, 0.07)
+          break
+        case 'alert':
+          tone(520, 390, 0.55, 0.095, 'triangle')
+          break
+        case 'block':
+          tone(1100, 170, 0.32, 0.12)
+          break
+        case 'supply':
+          tone(330, 1320, 0.3, 0.14, 'triangle')
+          break
         case 'chip':
           tone(660, 1050, 0.17, 0.12)
           break

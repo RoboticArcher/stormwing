@@ -135,20 +135,178 @@ it('locks a sniper lane for 54 ticks before firing along the warning', () => {
   expect(Math.atan2(shot.vy, shot.vx)).toBeCloseTo(aim)
 })
 
-it('ends on hull loss or exactly one minute, replaying the same waves and score', () => {
+it('ends immediately on hull loss', () => {
   const idle = new Flight()
   step(idle, DURATION)
   expect(idle.hull).toBe(0)
   expect(idle.tick).toBeLessThan(DURATION)
-  const run = () => {
+})
+
+it('replays the same five minutes of pad inputs twice, including the Petrel kill', () => {
+  // Capture a scripted trace once. Playback has no access to enemy positions.
+  const trace = Array.from({ length: 18000 }, (_, t) => ({
+    dx: 110 * (Math.sin((t + 1) / 38) - Math.sin(t / 38)),
+    bomb: t === 6300 || t === 6710,
+  }))
+  const replay = () => {
     const f = new Flight()
-    for (let t = 0; t < DURATION + 10; t++) {
-      f.x = 180 + 120 * Math.sin(t / 33)
+    const splits = []
+    let petrel = false
+    for (const { dx, bomb } of trace) {
+      f.drag(dx, 0, STEP_MS)
+      if (bomb) f.thunderclap()
       step(f)
+      if (f.notice === 'Petrel down') petrel = true
+      if (f.tick % 3600 === 0)
+        splits.push([
+          f.score,
+          f.hull,
+          f.grazes,
+          f.kills,
+          f.bestChain,
+          f.rescued,
+        ])
     }
-    return [f.tick, f.score, f.bestChain, f.grazes, f.peakLevel]
+    step(f, 10)
+    expect(f.done).toBe(true)
+    expect(f.tick).toBe(18000)
+    expect(f.hull).toBeGreaterThan(0)
+    expect(f.rescued).toBeGreaterThan(0)
+    expect(petrel).toBe(true)
+    expect(splits).toHaveLength(5)
+    expect(f.score).toBeGreaterThan(0)
+    return splits
   }
-  const result = run()
-  expect(result[0]).toBe(DURATION)
-  expect(result).toEqual(run())
+  expect(replay()).toEqual(replay())
+})
+
+it('slows all Cadet fire by a quarter and uses auto bombs only when enabled', () => {
+  for (const mode of ['Standard', 'Cadet'] as const) {
+    const f = new Flight(mode, true)
+    f.immunity = 800
+    step(f, 110)
+    for (const sniper of [false, true]) {
+      if (sniper) step(f, 546 - f.tick)
+      const b = f.hostile.find((b) => b.active && b.sniper === sniper)!
+      expect(Math.hypot(b.vx, b.vy)).toBeCloseTo(
+        (sniper ? 6.6 : 2.1) * (mode === 'Cadet' ? 0.75 : 1),
+      )
+    }
+    f.immunity = 0
+    round(f)
+    step(f)
+    expect([f.hull, f.bombs, f.immunity]).toEqual(
+      mode === 'Cadet' ? [5, 1, 72] : [2, 2, 90],
+    )
+  }
+  const manual = new Flight('Cadet')
+  round(manual)
+  step(manual)
+  expect([manual.hull, manual.bombs]).toEqual([4, 2])
+})
+
+it('requires 42 consecutive ticks in each of three moving rescue rings', () => {
+  const f = new Flight()
+  f.immunity = DURATION
+  let count = 0
+  while (!f.done) {
+    step(f)
+    const pilot = f.pilot
+    if (!pilot || pilot.y !== 200) continue
+    f.x = pilot.x
+    f.y = 220
+    step(f, 41)
+    expect(pilot.held).toBe(41)
+    f.x = 24
+    step(f)
+    expect(pilot.held).toBe(0)
+    f.x = pilot.x
+    f.y = 262
+    step(f, 41)
+    expect(f.rescued).toBe(count)
+    step(f)
+    expect(f.pilot).toBeUndefined()
+    expect(f.rescued).toBe(++count)
+  }
+  expect(count).toBe(3)
+})
+
+it('drops both POW and cycling cargo from marked transports', () => {
+  const f = new Flight()
+  f.x = 24
+  f.immunity = DURATION
+  const drops = []
+  for (let t = 0; t < 6000; t++) {
+    step(f)
+    const plane = f.enemies.find((e) => e.cargo && e.hp > 0 && e.y > 0)
+    if (!plane) continue
+    f.bombs = 1
+    const start = f.chips.length
+    f.thunderclap()
+    const loot = f.chips.slice(start).filter((c) => c.y === plane.y)
+    expect(loot).toHaveLength(2)
+    expect(loot.some((c) => !c.cargo)).toBe(true)
+    drops.push(loot.find((c) => c.cargo)?.cargo)
+  }
+  expect(drops).toEqual(['rapid', 'shield', 'bomb', 'rapid'])
+})
+
+it('collects within 48, grants six seconds of rapid fire, blocks one hit and converts excess bombs', () => {
+  const f = new Flight('Cadet', true)
+  const drop = (cargo: 'rapid' | 'shield' | 'bomb', dx = 0) => {
+    f.chips.push({
+      x: f.x + dx,
+      y: f.y - 1.65,
+      age: 0,
+      recovery: false,
+      vx: 0,
+      cargo,
+    })
+    step(f)
+  }
+  drop('rapid', 49)
+  expect(f.rapid).toBe(0)
+  drop('rapid', 48)
+  expect(f.rapid).toBe(360)
+  drop('shield')
+  f.power = 4
+  round(f)
+  step(f)
+  expect([f.shield, f.hull, f.bombs, f.power]).toEqual([false, 5, 2, 4])
+  drop('bomb')
+  expect(f.bombs).toBe(3)
+  const score = f.score
+  drop('bomb')
+  expect([f.score - score, f.bombs]).toEqual([250, 3])
+  f.immunity = 600
+  step(f, 355)
+  expect(f.rapid).toBe(1)
+  step(f)
+  expect(f.rapid).toBe(0)
+})
+
+it('locks Petrel for 54 ticks, alternates fans and lets an undefeated ship withdraw before sector three', () => {
+  const f = new Flight()
+  f.immunity = 7200
+  f.x = 24
+  step(f, 101 * 60 + 72)
+  const boss = f.enemies.find((e) => e.midboss)!
+  expect(boss.warning).toBe(72)
+  const { x, y, angle } = boss
+  f.x = 70
+  step(f, 53)
+  expect(f.hostile.some((b) => b.active && b.midboss)).toBe(false)
+  step(f)
+  expect([boss.x, boss.y, boss.angle]).toEqual([x, y, angle])
+  const first = f.hostile.find((b) => b.active && b.midboss)!
+  expect(Math.atan2(first.vy, first.vx)).toBeCloseTo(angle)
+  step(f, 38)
+  const fan = () => f.hostile.filter((b) => b.active && b.midboss && !b.sniper)
+  expect(fan()).toHaveLength(7)
+  step(f, 50)
+  expect(fan()).toHaveLength(15)
+  step(f, 7200 - f.tick)
+  expect(f.leg).toBe(2)
+  expect(f.enemies.some((e) => e.midboss)).toBe(false)
+  expect(f.cues.some((c) => c.name === 'kill' && c.tick >= 6060)).toBe(false)
 })

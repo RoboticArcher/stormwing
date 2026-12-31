@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import { DURATION } from './atolls'
 import { randomStream } from './flight'
 
 type Pen = CanvasRenderingContext2D
@@ -468,6 +469,10 @@ export class Atolls {
     y: number
     speed: number
   }[] = []
+  private weather: Phaser.GameObjects.Image[]
+  private rain: Phaser.GameObjects.Image[]
+  private harbour: Phaser.GameObjects.Image
+  private beam: Phaser.GameObjects.Image
   private still?: Phaser.GameObjects.Image
   private scenery: Phaser.GameObjects.Image[] = []
   private foam: { image: Phaser.GameObjects.Image; y: number; r: number }[] = []
@@ -570,10 +575,119 @@ export class Atolls {
     }
     texture('sky', 360, 480, sky, 1)
     this.scenery.push(scene.add.image(0, 0, 'sky').setOrigin(0).setDepth(-2))
+
+    // Layer changing light over the moving water, always below gameplay.
+    this.weather = [
+      ['#27224ba6', '#28285674', '#18416355'],
+      ['#f7f09145', '#17dfa93c', '#086d8840'],
+      ['#ffb25980', '#fb736537', '#5424616a'],
+      ['#fff79976', '#ffbb4433', '#22628c39'],
+    ].map((colors, i) => {
+      const key = 'wash' + i
+      texture(
+        key,
+        360,
+        480,
+        (c) => {
+          c.fillStyle = gradient(
+            c.createLinearGradient(40, 0, 320, 440),
+            ...colors,
+          )
+          c.fillRect(0, 0, 360, 480)
+          if (i >= 2)
+            for (let j = 0; j < 9; j++) {
+              const x = 80 - 32 * j
+              path(
+                c,
+                gradient(
+                  c.createLinearGradient(x, 0, x + 150, 360),
+                  '#fff6b54a',
+                  '#ffce7200',
+                ),
+                `M${x} 0h${6 + j}l${170 + 14 * j} 400h${-12 - 5 * j}Z`,
+              )
+            }
+        },
+        1,
+      )
+      return scene.add.image(180, 240, key).setDepth(-0.9)
+    })
+    texture(
+      'squall',
+      360,
+      540,
+      (c) => {
+        const rand = randomStream(32)
+        for (let j = 0; j < 240; j++)
+          oval(
+            c,
+            rand() * 360,
+            rand() * 540,
+            0.5,
+            4 + rand() * 13,
+            '#d7ecff47',
+            0.45,
+          )
+      },
+      1,
+    )
+    this.rain = [0, 1].map(() =>
+      scene.add.image(0, 0, 'squall').setOrigin(0).setDepth(-0.8),
+    )
+    texture('harbour', 280, 240, (c) => {
+      island(c, 140, 130, 72, 15)
+      village(c, 145, 166, 1)
+      for (let i = 0; i < 6; i++)
+        palm(c, 95 + 18 * i, 125 + Math.sin(i * 4) * 15, 1)
+      c.translate(140, 124)
+      c.scale(2, 2)
+      beacon(c, 0, 0)
+    })
+    this.harbour = scene.add
+      .image(180, 0, 'harbour')
+      .setScale(0.5)
+      .setDepth(-0.95)
+    texture(
+      'beam',
+      300,
+      100,
+      (c) => {
+        path(
+          c,
+          gradient(
+            c.createLinearGradient(0, 50, 300, 50),
+            '#fff99bc0',
+            '#fffac400',
+          ),
+          'M0 49L300 0V100L0 51Z',
+        )
+      },
+      1,
+    )
+    this.beam = scene.add.image(180, 0, 'beam').setOrigin(0, 0.5).setDepth(-0.7)
     this.scenery.sort((a, b) => a.depth - b.depth)
   }
 
-  draw(t: number, reduced = false) {
+  draw(tick: number, reduced = false) {
+    const t = reduced ? 0 : tick
+    const fade = (start: number) =>
+      Math.min(1, Math.max(0, (tick - start + 150) / 300))
+    for (let i = 0; i < 4; i++)
+      this.weather[i].setAlpha(
+        fade(3600 * (i + 1)) - (i === 3 ? 0 : fade(3600 * (i + 2))),
+      )
+    for (let i = 0; i < 2; i++)
+      this.rain[i]
+        .setAlpha(reduced ? 0 : this.weather[0].alpha)
+        .setY(((t * 5) % 540) - i * 540)
+    const arrival = DURATION - tick
+    const y = reduced ? 191 : 191 - arrival * 0.73
+    this.harbour.setVisible(arrival < 430).setY(y)
+    this.beam
+      .setVisible(arrival < 430)
+      .setY(y - 52)
+      .setRotation(reduced ? -0.65 : t * 0.022)
+
     if (this.still?.visible && reduced) return
     if (this.still?.visible) {
       this.still.setVisible(false)

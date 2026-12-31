@@ -577,3 +577,122 @@ meter::-webkit-meter-bar {
     font-size: 13px;
   }
 }
+.actions {
+  top: 81%;
+  gap: 13px;
+}
+.route {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 4px 3px 14px;
+  background: #08253ef2;
+  border: 1px solid #8bbdd4;
+  border-radius: 11px;
+  box-shadow: 0 4px 10px #06263c70;
+}
+.route strong {
+  font-size: clamp(15px, 4.5vw, 20px);
+}
+#difficulty {
+  height: 42px;
+  color: #ffda70;
+  font-size: 15px;
+}
+.routeLine {
+  display: flex;
+  justify-content: space-between;
+  text-transform: uppercase;
+  font:
+    900 14px 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.5px;
+  color: #d6ecf6;
+}
+#buff,
+#rescued {
+  color: #86ffca;
+}
+#hull {
+  font:
+    16px Arial,
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#bombs,
+#chain {
+  white-space: nowrap;
+}
+#prefs {
+  touch-action: pan-y;
+}
+#prefs * {
+  touch-action: pan-y;
+}
+#volume {
+  touch-action: auto;
+}
+@media (orientation: portrait) {
+  header {
+    padding-left: 9px;
+  }
+  .stats {
+    font-size: clamp(14px, 4.3vw, 18px);
+    gap: 2px;
+  }
+  .stats strong {
+    font-size: clamp(17px, 5vw, 22px);
+  }
+}
+@media (max-width: 375px) {
+  #hull {
+    font-size: 13px;
+  }
+  .routeLine {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+@media (min-aspect-ratio: 11/10) {
+  .actions {
+    top: 73%;
+    gap: 10px;
+    width: min(39%, 310px);
+  }
+  .route strong {
+    font-size: 17px;
+  }
+}
+@media (orientation: landscape) {
+  .routeLine {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .routeLine span:empty {
+    display: none;
+  }
+  label {
+    height: 35px;
+  }
+}
+@media (max-height: 410px) {
+  .actions {
+    gap: 7px;
+  }
+  .settings {
+    min-height: 38px;
+    margin-top: 6px;
+  }
+  #prefs h2 {
+    font-size: 24px;
+    margin-bottom: 5px;
+  }
+  #prefs .gold {
+    min-height: 44px;
+  }
+  #recap {
+    margin: 5px 0;
+  }
+}

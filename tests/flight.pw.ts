@@ -132,3 +132,27 @@ test('button-only bombs, personal best and a fresh one-tap retry', async ({
   await expect(page.locator('#bombs')).toHaveText('◆ 2')
   await expect(page.locator('#level')).toHaveText('POW Lv1')
 })
+
+test('Cadet settings survive reload and launch the five-minute crossing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.locator('#difficulty').selectOption('Cadet')
+  await page.locator('#controls').tap()
+  await page.locator('#auto').uncheck()
+  await page.getByText('Done').tap()
+  await page.waitForFunction(
+    () => document.querySelector('dialog')?.open === false,
+  )
+  await page.reload()
+  await expect(page.locator('#difficulty')).toHaveValue('Cadet')
+  await page.locator('#launch').tap()
+  await expect(page.locator('#clock')).toHaveText(/5:00|4:5\d/)
+  await expect(page.locator('#sector')).toContainText('Pearl Shoals')
+  await expect(page.locator('#hull')).toHaveText('♥♥♥♥♥')
+  await expect(page.locator('#rescued')).toHaveText('Pilots 0/3')
+  await page.locator('#pause').tap()
+  await expect(page.locator('#mission')).toContainText('Cadet')
+  await expect(page.locator('#rules')).toContainText('Auto bombs off')
+})

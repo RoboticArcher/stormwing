@@ -1,3 +1,4 @@
+import { legs } from './atolls'
 import { CombatView } from './combat'
 import { Engine } from './sound'
 import Phaser from 'phaser'
@@ -20,6 +21,8 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const trigger = element('trigger') as HTMLSelectElement
 const volume = element('volume') as HTMLInputElement
 const bomb = element('bomb') as HTMLButtonElement
+const difficulty = element('difficulty') as HTMLSelectElement
+const auto = element('auto') as HTMLInputElement
 const sound = new Engine()
 const hint = () =>
   trigger.value === 'button'
@@ -35,9 +38,28 @@ function instruments() {
   show('chain', '×' + sim.multiplier + ' · ' + sim.chain)
   show(
     'clock',
-    seconds === 60 ? '1:00' : '0:' + String(seconds).padStart(2, '0'),
+    Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'),
   )
-  show('hull', '♥'.repeat(sim.hull) + '♡'.repeat(3 - sim.hull))
+  show('hull', '♥'.repeat(sim.hull) + '♡'.repeat(sim.maxHull - sim.hull))
+  const boss = sim.enemies.some((e) => e.midboss && e.hp > 0)
+  show(
+    'sector',
+    sim.tick < sim.noticeUntil
+      ? sim.notice
+      : boss
+        ? '⚠ Petrel'
+        : (sim.leg < 4 ? sim.leg + 1 + '/4 · ' : '') + legs[sim.leg],
+  )
+  show(
+    'buff',
+    [
+      sim.shield ? 'Shield' : '',
+      sim.rapid ? 'Rapid ' + Math.ceil(sim.rapid / 60) + 's' : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  )
+  show('rescued', 'Pilots ' + sim.rescued + '/3')
   show('bombs', '◆ ' + sim.bombs)
   show('level', 'POW Lv' + sim.gunLevel)
   show('coil', sim.burst ? 'Burst!' : 'Lightning')
@@ -74,6 +96,8 @@ function applyControls() {
 readControls()
   .then((value) => {
     if (!value) return
+    if (mode === 'title') difficulty.value = value.difficulty ?? 'Standard'
+    auto.checked = value.autoBomb ?? true
     hand.value = value.hand
     gain.value = String(value.gain)
     reduce.checked = value.reduce
@@ -84,7 +108,9 @@ readControls()
   .catch(() => console.warn('Using session controls'))
 motion.addEventListener('change', applyControls)
 element('controls').onclick = () => prefs.showModal()
-prefs.onclose = () => {
+difficulty.onchange = saveSettings
+prefs.onclose = saveSettings
+function saveSettings() {
   applyControls()
   saveControls({
     hand: hand.value === 'left' ? 'left' : 'right',
@@ -92,6 +118,8 @@ prefs.onclose = () => {
     reduce: reduce.checked,
     button: trigger.value === 'button',
     volume: +volume.value,
+    autoBomb: auto.checked,
+    difficulty: difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
   }).catch(() => console.warn('Storage unavailable'))
 }
 
@@ -106,6 +134,14 @@ function pause() {
   mode = 'paused'
   overlay.hidden = false
   element('status').textContent = 'Paused'
+  show('mission', 'Sunlit Atolls · ' + sim.difficulty)
+  show(
+    'rules',
+    sim.difficulty === 'Cadet'
+      ? 'Five hull · 25% slower rounds · Auto bombs ' +
+          (sim.autoBomb ? 'on' : 'off')
+      : 'Three hull · Chain kills within 2.5 seconds',
+  )
   element('brief').hidden = false
   element('home').hidden = false
   element('hint').textContent = 'Touch to resume'
@@ -127,7 +163,7 @@ function finish() {
   element('home').hidden = false
   element('brief').hidden = true
   element('results').hidden = false
-  show('status', sim.hull ? 'Flight complete' : 'Plane down')
+  show('status', sim.hull ? 'Beacon reached' : 'Plane down')
   show('total', sim.score.toLocaleString('en-US'))
   show('best', 'Saving best…')
   show(
@@ -140,13 +176,17 @@ function finish() {
       ' · Peak Lv' +
       sim.peakLevel +
       '\n' +
+      sim.difficulty +
+      ' · ' +
+      sim.rescued +
+      '/3 pilots rescued\n' +
       (sim.hull
-        ? 'Hull remaining ' + sim.hull + '/3'
+        ? 'Hull remaining ' + sim.hull + '/' + sim.maxHull
         : 'Final hit · ' + sim.lastHit),
   )
   show('hint', 'Flight ended')
   const run = sim
-  recordScore(run.score)
+  recordScore(run.score, run.difficulty)
     .then((best) => {
       if (run === sim)
         show('best', 'Personal best · ' + best.toLocaleString('en-US'))
@@ -157,7 +197,10 @@ launch.onclick = element('retry').onclick = () => {
   sound.start(+volume.value / 100)
   element('results').hidden = true
   bomb.hidden = trigger.value !== 'button'
-  sim = new Flight()
+  sim = new Flight(
+    difficulty.value === 'Cadet' ? 'Cadet' : 'Standard',
+    auto.checked,
+  )
   mode = 'flying'
   instruments()
   title.hidden = true
@@ -374,7 +417,7 @@ class Sky extends Phaser.Scene {
     this.combat.draw(sim, reduced)
     sound.play(sim)
     sim.cues.length = 0
-    this.sea.draw(reduced ? 0 : tick, reduced)
+    this.sea.draw(tick, reduced)
     this.contrails(reduced)
     const bank = reduced ? 0 : clamp((x - this.previousX) * 1.2, -12, 12)
     this.previousX = x
