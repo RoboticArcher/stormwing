@@ -24,7 +24,7 @@ Fly a battered mail plane between island cities cut off by a permanent storm. An
 - Only the pad steers. Touch anchors the current plane, drag moves by relative distance, lift holds position, re-touch resets the anchor. Clamp at the pad boundary and pause if a drag leaves it toward combat. The thumb never needs to enter the flight area. Auto-fire continues throughout flight.
 - Slow movements use 1:1 gain. Faster swipes ramp smoothly to 3× horizontal and 5× vertical, measured in field units per corresponding scaled pad unit. Provide sensitivity and left/right presets. No inertia. Show a white core of radius 4 inside the larger plane.
 - A quick tap anywhere on the pad during active flight triggers **Thunderclap** if contact lasts under 160 ms and travels under 6 CSS pixels. Commit on release. Re-grips after menus never count. Offer a separate 48 px bomb button instead if taps misfire. Start with two bombs, cap three. Clear hostile bullets, damage armor and grant 1.2 seconds of safety.
-- Start with three hull points. A hit removes one, cancels nearby shots and grants 1.5 seconds of immunity. Weapons stay intact. On blur, rotation or interrupted touch, pause and require a fresh contact plus countdown. Freeze drafts until the steering thumb lifts.
+- Start with three hull points. A hit removes one, cancels nearby shots and grants 1.5 seconds of immunity. Lose one gun level above Lv1 and scatter a recoverable POW. Keep sidearms intact. On blur, rotation or interrupted touch, pause and require a fresh contact plus countdown. Freeze drafts until the steering thumb lifts.
 
 ## Aircraft
 
@@ -39,7 +39,7 @@ All share movement and core size. Plane identity comes from positioning and fire
 
 ## Build a different plane every run
 
-At each break, pause and show three large cards with current → next effect and any recipe. Choose one. One free redraw per flight. Two auxiliary slots and two passive slots supplement the fixed main gun. Each auxiliary has three ranks, each passive one. Pickups and draft levels reset on landing.
+At each break, pause and show three large cards with current → next effect and any recipe. Choose one. One free redraw per flight. Two auxiliary slots and two passive slots supplement the leveling main gun. Each auxiliary has three ranks, each passive one. Pickups and draft levels reset on landing.
 
 | Auxiliary | Rank I → II → III | Matching passive → automatic evolution at III |
 |---|---|---|
@@ -52,7 +52,7 @@ First draft offers three distinct auxiliaries. Later offers include an owned wea
 
 **Example run.** Take Arc, Arc II, Coil and Arc III. By the third sector, bolts bounce back into its engine. Spend the remaining picks on rockets for the final boss or sacrifice the second evolution to repair a cracked hull.
 
-**Field drops.** Marked supply craft cycle through six seconds of rapid fire, a one-hit shield and a bomb refill. Fly within 48 units to collect. Excess bombs become points. Rescue pilots by staying in their ring for 0.7 seconds. All EXP and scrap bank automatically.
+**Field drops.** Fly close and the drop glides toward you. Gold POW chips power the gun. Marked transports alternate a blue one-hit shield and a red bomb. Limit the field to one regular drop and one recovery chip. Bank skipped drops as points. Rescue pilots by staying in their ring for 0.7 seconds. All EXP and scrap bank automatically.
 
 ## Combat and route map
 
@@ -88,7 +88,7 @@ Keep all completed-sector earnings on death or exit. A full clear yields six mas
 
 ## Look, sound and impact
 
-Painted travel-poster islands, chunky riveted aircraft and long cloud shadows. Keep terrain muted, friendly fire thin cyan, hostile rounds dark-rimmed coral with bright centers, pickups diamond-shaped and the core white. Render danger above every effect. Offer shape-based high contrast, reduced motion and separate sound/music levels.
+Painted travel-poster islands, chunky riveted aircraft and long cloud shadows. Keep terrain muted, friendly fire thin cyan, hostile rounds dark-rimmed coral with bright centers, the core white and pickups distinct in silhouette, color and icon. Render danger above every effect. Offer shape-based high contrast, reduced motion and separate sound/music levels.
 
 Use an original propeller pulse with percussion layers entering at high chain and brass at boss reveal. Limit simultaneous gun voices. Let grazes climb in pitch and drop the engine mix just before a burst. Bank the plane on turns, peel panels off damaged engines and give the final boss hit a 70 ms freeze followed by rolling explosions. No camera shake during precision dodges. Start audio on the launch tap.
 
@@ -131,6 +131,13 @@ Use an original propeller pulse with percussion layers entering at high chain an
 
 ## Owner change (Trey, Dec 31, 2026): guns progress during the flight
 - Upgrade drafts already happen mid-flight (every 30 s, 8 per flight), not between levels.
-- NEW: the main gun is no longer fixed. Destroyed enemies and supply craft drop gold POW chips (Raiden/1942 style). Every chip fills a power bar; the main gun climbs Lv1 to Lv5 within the flight (more streams, wider spread, faster fire, bigger rounds), visibly changing the plane's shot pattern and sound.
+- NEW: the main gun is no longer fixed. Destroyed enemies and supply craft drop gold POW chips (Raiden/1942 style). Two chips fill one gun pip. The main gun climbs Lv1 to Lv5 within the flight (more streams, wider spread, faster fire, bigger rounds), visibly changing the plane's shot pattern and sound.
 - Taking a hit drops the main gun one level and scatters a recoverable chip; it resets to Lv1 at the start of each flight. Excess chips at Lv5 become score and charge.
 - Each plane levels its own way (Kestrel adds streams, Manta widens the fan, Needle thickens and adds piercing rails, Atlas adds shell size and splash). Drafts still add sidearms and evolutions on top.
+
+## Owner clarity rule · Step 4b and later
+
+- Keep one strip with four groups for hull, gun level, bombs and score with chain. Show Lightning around the plane. Use only the three field drops above.
+- Teach one mechanic at a time with a single short line on first encounter. Give immediate feedback on collection. Keep the pause guide short.
+- Drafts offer one choice at a time. Say what changes in a line on each card. Introduce a sidearm when chosen and keep recipes off the flight HUD.
+- Equip one workshop part. Show its effect and cost in the hangar. Keep mastery progress and unlock details there too. Cut anything that still needs a long explanation.

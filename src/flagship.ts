@@ -238,16 +238,14 @@ export class FlagshipView {
     }
     if (b.flash && !reduced && !wreck)
       g.lineStyle(2, 0xffea95, b.flash * 0.25).strokeCircle(x, y + 10, 37)
-    const bar = (cx: number, cy: number, w: number, ratio: number) => {
-      g.fillStyle(0x0c1229).fillRoundedRect(cx - w / 2 - 2, cy - 2, w + 4, 9, 3)
-      g.fillStyle(0x512940).fillRect(cx - w / 2, cy, w, 5)
-      g.fillStyle(0xff6749).fillRect(cx - w / 2, cy, w * ratio, 5)
-      g.fillStyle(0xffcd81).fillRect(cx - w / 2, cy, w * ratio, 2)
-    }
-    if (!wreck) {
-      bar(x, y - 83, 198, b.hp / ARMOR)
-      g.fillStyle(0xfff6ca).fillRect(x - 1, y - 84, 2, 7)
-    }
+    if (!wreck && b.hp < ARMOR / 4)
+      for (const side of [-1, 1])
+        g.lineStyle(3, 0xff9546).lineBetween(
+          x + side * 37,
+          y - 18,
+          x + side * 51,
+          y + 7,
+        )
     for (const [i, gun] of b.guns.entries()) {
       const { x, y, angle, hp, warning } = gun
       const dx = Math.cos(angle),
@@ -272,7 +270,10 @@ export class FlagshipView {
           .lineBetween(x + 1, y - 4, x + 7, y + 7)
         continue
       }
-      bar(x, y - 44, 42, hp / GUN_HP)
+      if (hp < GUN_HP / 2)
+        g.lineStyle(2, 0xff9546)
+          .lineBetween(x - 13, y - 9, x - 6, y + 4)
+          .lineBetween(x - 6, y + 4, x - 11, y + 11)
       if (gun.flash && !reduced) g.lineStyle(2, 0xffefaa).strokeCircle(x, y, 21)
       if (warning) {
         const locked = warning >= 25

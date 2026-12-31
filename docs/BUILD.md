@@ -36,3 +36,11 @@
 - Clear, rescue all three on a clear, or clear untouched for 2,000 points each. Each first medal per difficulty adds 100 EXP. The title shows the selected mode’s best and medal count. Results show this flight’s medals, closest graze and time, score difference, EXP and the nearest projected unlock by progress fraction. Aircraft and workshop unlocks are previews for later steps. The v2 logbook banks sector EXP and rescues, keeps a previous snapshot and carries forward v1 Kestrel bests.
 - Passed `npm run build`, `npm test` (22 cases) and `npm run smoke` (6 Chromium cases at 390 × 844 and 844 × 390). Replayed a full Standard clear twice and beat Breakwater untouched with Lv1 in overtime. Checked both phases visually and used accelerated Playwright WebKit flights to verify reduced motion, boss pause, rotation, resume, retry and first versus repeat rewards.
 - Physical iPhone 12 Safari, installed PWA play, sustained frame rate, touch latency and human difficulty tuning remain unverified.
+
+## Step 4b · Clarity pass · 2026-12-31
+
+- Fly close to pull in gold POW, blue shields and red bombs. Two POW fill a gun pip. A hit above Lv1 scatters a chip worth the lost level. One ordinary drop and one recovery chip can coexist. Skipped drops bank 100 points each. Transports alternate shields and bombs.
+- Read hull, gun, bombs and score with chain in one strip. Watch the cyan ring fill for automatic Lightning. First encounters show one tip at a time above the steering area. Pickups show their effect beside the plane. Pause for the short guide, route clock and rescue count. Steering and tap thresholds are unchanged.
+- Checked the production build and 23 Vitest cases. The new drop timing changed the replay, so its pre-boss sweep moved from 110 to 108 field units. Both Standard replays still rescue a pilot and defeat Petrel and Breakwater.
+- Passed all six Chromium smoke checks, including a four-group HUD limit in both orientations. See [portrait 390 × 844](shots/clarity-390x844.png), [landscape 844 × 390 with reduced motion](shots/clarity-844x390.png) and [pause help](shots/clarity-pause.png).
+- Physical iPhone 12 Safari, installed PWA play, sustained frame rate, touch latency and human balance remain unverified.

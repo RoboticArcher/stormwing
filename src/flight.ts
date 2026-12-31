@@ -102,7 +102,10 @@ export class Flight {
   hull: number
   readonly maxHull: number
   shield = false
-  rapid = 0
+  private nextPow = 0
+  readonly lessons = new Set<string>()
+  readonly rewards: (Point & { tick: number; text: string; color: string })[] =
+    []
   rescued = 0
   pilot?: Point & { held: number }
   private supplyIndex = 0
@@ -217,7 +220,7 @@ export class Flight {
         gun.warning = 0
         this.cue('kill', gun)
         this.announce(gun.x < 180 ? 'Left gun down' : 'Right gun down')
-        this.chips.push({ x: gun.x, y: gun.y, vx: 0, age: 0, recovery: false })
+        this.drop(gun)
       }
     } else b.flash = 3
     b.hp = Math.max(0, b.hp - amount)
@@ -233,7 +236,7 @@ export class Flight {
     } else if (!b.exposed && b.hp <= ARMOR / 2) {
       b.exposed = true
       b.phaseTick = 0
-      this.announce('Fire at the core')
+      this.lessons.add('Hit the core for double damage')
       this.cue('rupture', b)
       for (const dx of [-32, 32]) this.cue('kill', { x: b.x + dx, y: b.y })
     }
@@ -250,7 +253,7 @@ export class Flight {
     const oldY = b.y
     b.move()
     if (!b.ready) return
-    if (b.age === 121) this.announce('Break a side gun')
+    if (b.age === 121) this.lessons.add('Break a side gun to stop its fire')
     // Hull and outboard nacelles use separate swept circles.
     for (const [dx, dy, r] of hull) {
       if (
@@ -312,6 +315,7 @@ export class Flight {
       this.charge = 0
       this.burst = 240
       this.cue('burst')
+      this.lessons.add('Full ring: automatic Lightning')
     }
   }
 
@@ -324,6 +328,8 @@ export class Flight {
     this.score += (e.midboss ? 5000 : e.sniper ? 500 : 100) * this.multiplier
     this.bestChain = Math.max(this.bestChain, ++this.chain)
     this.chainTime = 150
+    if (this.chain === 10)
+      this.lessons.add('Chain kills to multiply your score')
     this.kills++
     this.energize(2)
     if (e.midboss) {
@@ -332,18 +338,37 @@ export class Flight {
       for (const dx of [-36, 36]) this.cue('kill', { x: e.x + dx, y: e.y - 6 })
     }
     if (e.cargo) {
-      this.chips.push({
-        x: e.x + (e.x > 180 ? -40 : 40),
-        y: e.y,
-        age: 0,
-        recovery: false,
-        vx: 0,
-        cargo: e.cargo,
-      })
       this.supplyIndex++
+      // The second crate from each transport now banks directly.
+      this.score += 100
+      this.drop(e, e.cargo)
+    } else if (e.dropsPow) this.drop(e)
+  }
+
+  get canDropPow() {
+    return this.tick >= this.nextPow && !this.chips.length
+  }
+
+  private drop({ x, y }: Point, cargo?: Cargo) {
+    // Only one routine drop in play. Reserve a second slot for hit recovery.
+    if (!cargo && !this.canDropPow) {
+      this.score += 100
+      return
     }
-    if (e.dropsPow)
-      this.chips.push({ x: e.x, y: e.y, age: 0, recovery: false, vx: 0 })
+    const previous = this.chips.findIndex((c) => !c.recovery)
+    if (previous >= 0) {
+      this.chips.splice(previous, 1)
+      this.score += 100
+    }
+    this.nextPow = this.tick + (this.tick < 420 ? 180 : 360)
+    this.chips.push({ x, y, cargo, age: 0, recovery: false, vx: 0 })
+    this.lessons.add(
+      cargo === 'shield'
+        ? 'Blue shield: block one hit'
+        : cargo === 'bomb'
+          ? 'Red bomb: refill one bomb'
+          : 'POW: gun power up',
+    )
   }
 
   private hit(source: string) {
@@ -366,6 +391,12 @@ export class Flight {
     this.cue('hit')
     if (this.gunLevel > 1) {
       this.power -= 2
+      this.lessons.add('Hit! Recover the lost POW')
+      const old = this.chips.findIndex((c) => c.recovery)
+      if (old >= 0) {
+        this.chips.splice(old, 1)
+        this.score += 100
+      }
       this.chips.push({
         x: this.x,
         y: this.y,
@@ -381,20 +412,21 @@ export class Flight {
     }
   }
 
+  private reward(text: string, color: string) {
+    this.rewards.push({ x: this.x, y: this.y, tick: this.tick, text, color })
+  }
+
   private collect(item: Cargo) {
     this.cue('supply')
-    if (item === 'rapid') {
-      this.rapid = 360
-      this.announce('Rapid fire')
-    } else if (item === 'shield') {
+    if (item === 'shield' && !this.shield) {
       this.shield = true
-      this.announce('Shield ready')
-    } else if (this.bombs < 3) {
+      this.reward('+SHIELD', '#85dbff')
+    } else if (item === 'bomb' && this.bombs < 3) {
       this.bombs++
-      this.announce('+1 Thunderclap')
+      this.reward('+BOMB', '#ff988d')
     } else {
       this.score += 250
-      this.announce('Full rack +250')
+      this.reward('+250', '#ffdf64')
     }
   }
 
@@ -418,16 +450,30 @@ export class Flight {
         c.y = clamp(c.y - 2, 14, 466)
         continue
       }
-      c.y += 1.65
-      if (Math.hypot(this.x - c.x, this.y - c.y) <= 48) {
+      const dx = this.x - c.x,
+        dy = this.y - c.y
+      const distance = Math.hypot(dx, dy)
+      const pull = clamp(((c.recovery ? 68 : 90) - distance) / 55, 0, 1)
+      c.x += dx * pull * 0.12
+      c.y += dy * pull * 0.12 + 1.65 * (1 - pull)
+      if (distance <= 48) {
         if (c.cargo) this.collect(c.cargo)
         else {
           const before = this.gunLevel
-          if (this.power === 8) {
+          const full = this.power === 8
+          if (full) {
             this.score += 250
             this.energize(8)
           } else this.power = Math.min(8, this.power + (c.recovery ? 2 : 1))
           this.peakLevel = Math.max(this.gunLevel, this.peakLevel)
+          this.reward(
+            full
+              ? '+250'
+              : before === this.gunLevel
+                ? '+POW  1/2'
+                : 'GUN LV' + this.gunLevel + '!',
+            '#ffdf64',
+          )
           this.cue(before === this.gunLevel ? 'chip' : 'power')
         }
       } else if (c.y < 496) continue
@@ -437,7 +483,7 @@ export class Flight {
 
   private fire() {
     const level = this.gunLevel
-    const interval = Math.ceil((10 - level) * (this.rapid ? 0.6 : 1))
+    const interval = 10 - level
     if (this.tick - this.lastShot < interval) return
     this.lastShot = this.tick
     this.cue('fire')
@@ -469,7 +515,7 @@ export class Flight {
       if (pattern === 'pilot') {
         this.pilot = { x: lane, y: -RING, held: 0 }
         this.cue('alert')
-        this.announce('Hold in SOS ring')
+        this.lessons.add('Hold in the SOS ring to rescue')
         continue
       }
       const sniper = pattern === 'sniper'
@@ -520,6 +566,7 @@ export class Flight {
     flagship = false,
   ) {
     if (e.x < 0 || e.x > 360 || e.y < 0 || e.y > 480) return
+    this.lessons.add('Skim bullets to charge Lightning')
     const b = this.hostile.find((b) => !b.active)!
     b.active = true
     b.x = e.x
@@ -542,6 +589,7 @@ export class Flight {
   private volley(e: Enemy, age: number) {
     e.warning = age >= 48 && age <= 146 ? age : 0
     if (age <= 72) e.angle = Math.atan2(this.y - e.y, this.x - e.x)
+    if (age === 48) this.lessons.add('Dodge when the line turns red')
     if (age === 72) this.cue('lock', e)
     if (age >= 126 && age <= 146 && (age - 126) % 5 === 0) {
       if (age === 126) this.cue('snipe', e)
@@ -701,6 +749,8 @@ export class Flight {
   }
 
   private step() {
+    while (this.rewards.length && this.tick - this.rewards[0].tick >= 60)
+      this.rewards.shift()
     if (this.boss && this.cleared) {
       const b = this.boss
       const t = ++b.wreck
@@ -734,7 +784,6 @@ export class Flight {
       this.friendlyFire()
       if (this.cleared) return
       this.fire()
-      if (this.rapid) this.rapid--
       this.pickups()
     }
     this.lastX = this.x

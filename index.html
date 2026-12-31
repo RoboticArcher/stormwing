@@ -124,24 +124,29 @@
       </dialog>
       <section id="flight" hidden>
         <header>
-          <div class="stats">
-            <strong id="score">000000</strong>
-            <span id="chain">×1</span>
-            <strong id="clock">5:00</strong>
-            <span id="hull" aria-label="Hull">♥♥♥</span>
-            <span id="bombs">◆ 2</span>
-          </div>
-          <div class="meters">
+          <div id="hud" aria-label="Flight instruments">
+            <div>Hull<span id="hull">♥♥♥</span></div>
             <div>
-              <b id="level">POW Lv1</b><meter id="power" max="8"></meter>
+              <b id="level">Gun Lv1</b
+              ><span id="pips" aria-hidden="true"
+                ><i></i><i></i><i></i><i></i><i></i
+              ></span>
             </div>
             <div>
-              <b id="coil">Lightning</b><meter id="charge" max="100"></meter>
+              Bombs<span class="rack"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10" cy="15" r="8" />
+                  <path
+                    d="M11 8l3-5 5 3-3 5zM17 4Q18 0 23 2"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  /></svg
+                ><b id="bombs">2</b></span
+              >
             </div>
-          </div>
-          <div class="routeLine">
-            <span id="sector"></span><span id="buff"></span
-            ><span id="rescued"></span>
+            <div>
+              <span id="chain">×1</span><strong id="score">000000</strong>
+            </div>
           </div>
           <button id="pause" aria-label="Pause">Ⅱ</button>
         </header>
@@ -150,18 +155,17 @@
             <h2 id="status">Paused</h2>
             <div id="brief">
               <strong id="mission"></strong>
-              <p id="tactics">
-                Protect the white core. Leave locked red lines and skim rounds
-                to charge lightning.
+              <p id="routeInfo">
+                <span id="sector"></span> · <span id="clock"></span> ·
+                <span id="rescued"></span>
               </p>
-              <p>
-                Collect two POW chips per level. Gold transports drop rapid
-                fire, shields or bombs.
-              </p>
-              <p>
-                Keep your core inside each green SOS ring for 0.7 seconds to
-                rescue a pilot.
-              </p>
+              <div class="guide">
+                <p><b>POW</b>Two per level. Lose one on hit.</p>
+                <p><b>Shield</b>Blocks one hit.</p>
+                <p><b>Bomb</b><span id="bombHelp"></span></p>
+                <p><b>Lightning</b>Skim shots for a 4s burst.</p>
+              </div>
+              <p id="tactics"></p>
               <p id="rules"></p>
             </div>
             <div id="results" hidden>
@@ -181,8 +185,9 @@
           </div>
         </div>
         <div id="pad">
+          <div id="toast" role="status" hidden></div>
           <span id="hint">Drag to steer</span><i></i
-          ><button id="bomb" hidden aria-label="Thunderclap">◆</button>
+          ><button id="bomb" hidden aria-label="Thunderclap">Bomb</button>
         </div>
       </section>
     </main>

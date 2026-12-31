@@ -30,10 +30,38 @@ const bomb = element('bomb') as HTMLButtonElement
 const difficulty = element('difficulty') as HTMLSelectElement
 const auto = element('auto') as HTMLInputElement
 const sound = new Engine()
-const hint = () =>
-  trigger.value === 'button'
-    ? 'Drag to steer'
-    : 'Drag to steer\nTap for Thunderclap'
+const toast = element('toast')
+const pips = Array.from(element('pips').children)
+const seen = new Set<string>()
+let toastEnd = 0
+let noticeEnd = 0
+function teach() {
+  if (sim.noticeUntil > noticeEnd) {
+    noticeEnd = sim.noticeUntil
+    toastEnd = noticeEnd
+    show('toast', sim.notice)
+  }
+  if (sim.tick >= toastEnd) {
+    for (const lesson of sim.lessons) {
+      sim.lessons.delete(lesson)
+      const key = 'stormwing:lesson:v1:' + lesson
+      if (!seen.has(key)) {
+        seen.add(key)
+        try {
+          if (localStorage.getItem(key)) continue
+          localStorage.setItem(key, '1')
+        } catch {
+          /* Session-only hints if storage is unavailable. */
+        }
+        toastEnd = sim.tick + 120
+        show('toast', lesson)
+        break
+      }
+    }
+  }
+  const hide = sim.tick >= toastEnd
+  if (toast.hidden !== hide) toast.hidden = hide
+}
 const show = (id: string, value: string) => {
   const el = element(id)
   if (el.textContent !== value) el.textContent = value
@@ -42,45 +70,23 @@ function clock(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 function instruments() {
-  const seconds = Math.ceil((DURATION - sim.tick) / 60)
+  teach()
   show('score', String(sim.score).padStart(6, '0'))
-  show('chain', '×' + sim.multiplier + ' · ' + sim.chain)
-  show('clock', seconds < 0 ? '+' + clock(-seconds) : clock(seconds))
-  show('hull', '♥'.repeat(sim.hull) + '♡'.repeat(sim.maxHull - sim.hull))
-  const boss = sim.enemies.some((e) => e.midboss && e.hp > 0)
-  show(
-    'sector',
-    sim.tick < sim.noticeUntil
-      ? sim.notice
-      : sim.boss
-        ? sim.cleared
-          ? 'Breakwater down'
-          : sim.boss.exposed
-            ? 'Breakwater · Core'
-            : 'Breakwater · Armor'
-        : boss
-          ? '⚠ Petrel'
-          : (sim.leg < 4 ? sim.leg + 1 + '/4 · ' : '') + legs[sim.leg],
-  )
-  show(
-    'buff',
-    [
-      sim.shield ? 'Shield' : '',
-      sim.rapid ? 'Rapid ' + Math.ceil(sim.rapid / 60) + 's' : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  )
-  show('rescued', 'Pilots ' + sim.rescued + '/3')
-  show('bombs', '◆ ' + sim.bombs)
-  show('level', 'POW Lv' + sim.gunLevel)
-  show('coil', sim.burst ? 'Burst!' : 'Lightning')
-  for (const [id, value] of [
-    ['power', sim.power],
-    ['charge', sim.burst ? sim.burst / 2.4 : sim.charge],
-  ] as const) {
-    const meter = element(id) as HTMLMeterElement
-    if (meter.value !== value) meter.value = value
+  show('chain', 'Chain ×' + sim.multiplier)
+  show('hull', '♥'.repeat(sim.hull))
+  const hull = element('hull')
+  const lost = '♥'.repeat(sim.maxHull - sim.hull)
+  if (hull.dataset.lost !== lost) hull.dataset.lost = lost
+  show('bombs', String(sim.bombs))
+  show('level', 'Gun Lv' + sim.gunLevel)
+  for (let i = 0; i < pips.length; i++) {
+    const state =
+      i < sim.gunLevel
+        ? 'lit'
+        : i === sim.gunLevel && sim.power % 2
+          ? 'half'
+          : ''
+    if (pips[i].className !== state) pips[i].className = state
   }
   if (bomb.disabled !== !sim.bombs) bomb.disabled = !sim.bombs
 }
@@ -190,11 +196,22 @@ function pause() {
     'mission',
     (sim.boss ? 'Breakwater' : 'Sunlit Atolls') + ' · ' + sim.difficulty,
   )
+  toast.hidden = true
+  const seconds = Math.ceil((DURATION - sim.tick) / 60)
+  show('clock', seconds < 0 ? '+' + clock(-seconds) : clock(seconds))
+  show('sector', legs[sim.leg])
+  show('rescued', 'Pilots ' + sim.rescued + '/3')
+  show(
+    'bombHelp',
+    trigger.value === 'button'
+      ? 'Tap Bomb to clear bullets.'
+      : 'Tap the pad to clear bullets.',
+  )
   show(
     'tactics',
     sim.boss
-      ? 'Dodge after the lane turns red. Break a side gun to silence it. Weave through fans and hit the exposed core for double damage.'
-      : 'Protect the white core. Leave locked red lines and skim rounds to charge lightning.',
+      ? 'Break a side gun. Hit the exposed core.'
+      : 'Dodge red lines. Hold in SOS rings to rescue.',
   )
   show(
     'rules',
@@ -220,6 +237,7 @@ window.addEventListener('orientationchange', pause)
 function finish() {
   release()
   mode = 'results'
+  toast.hidden = true
   overlay.hidden = false
   element('home').hidden = false
   element('brief').hidden = true
@@ -315,11 +333,18 @@ launch.onclick = element('retry').onclick = () => {
     auto.checked,
   )
   mode = 'flying'
+  toastEnd = noticeEnd = 0
+  toast.hidden = true
+  sim.lessons.add(
+    trigger.value === 'button'
+      ? 'Tap Bomb to clear bullets'
+      : 'Tap the pad: bomb',
+  )
   instruments()
   title.hidden = true
   overlay.hidden = true
   flight.hidden = false
-  element('hint').textContent = hint()
+  element('hint').textContent = 'Drag to steer'
   navigator.storage?.persist?.().catch(() => {})
 }
 element('home').onclick = () => {
@@ -520,7 +545,7 @@ class Sky extends Phaser.Scene {
       if (countdown <= 0) {
         mode = 'flying'
         overlay.hidden = true
-        element('hint').textContent = hint()
+        element('hint').textContent = 'Drag to steer'
       }
     }
     if (mode !== 'flying') return

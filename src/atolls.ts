@@ -12,7 +12,7 @@ export const BOSS_START = 4 * 3600
 export const RESCUE_TICKS = 42
 export const RING = 40
 export const PETREL_HP = 280
-export const cargo = ['rapid', 'shield', 'bomb'] as const
+export const cargo = ['shield', 'bomb'] as const
 export type Cargo = (typeof cargo)[number]
 type Pattern =
   'v' | 'left' | 'right' | 'trio' | 'sniper' | 'supply' | 'pilot' | 'petrel'

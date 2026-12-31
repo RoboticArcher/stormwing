@@ -1,7 +1,7 @@
 import { FlagshipView } from './flagship'
 import { RING, RESCUE_TICKS, PETREL_HP } from './atolls'
 import Phaser from 'phaser'
-import type { Flight, Cue } from './flight'
+import { clamp, type Flight, type Cue } from './flight'
 
 // Draw the weather fleet at double resolution once, then reuse the textures.
 function artwork(scene: Phaser.Scene) {
@@ -214,20 +214,20 @@ function artwork(scene: Phaser.Scene) {
     shape(c, 'M0 -10L7 -3L0 4L-7 -3Z', ink, 0)
     shape(c, 'M-7 10H7L4 15H-4Z', '#ff4935')
   })
-  for (const [name, color, icon] of [
-    [
-      'rapid',
-      '#8bfaff',
-      'M-7 6L0 0L7 6V1L0 -5L-7 1ZM-7 -2L0 -8L7 -2V-6L0 -12L-7 -6Z',
-    ],
-    ['bomb', '#ffa2ea', 'M0 -9L7 0L0 9L-7 0Z'],
-    ['shield', '#76ffc1', 'M0 -8L7 -5Q7 5 0 9Q-7 5 -7 -5Z'],
-  ])
-    texture(name, 38, (c) => {
-      shape(c, 'M0 -17L17 0L0 17L-17 0Z', color, 2)
-      shape(c, 'M-13 0L0 -13L13 0L0 -9Z', '#fffbd4', 0)
-      shape(c, icon, ink, 0)
-    })
+  texture('shield', 42, (c) => {
+    shape(c, 'M0 -18L16 -12V-3Q16 11 0 19Q-16 11 -16 -3V-12Z', '#92eaff', 2.5)
+    shape(c, 'M0 -14L12 -9V-3Q12 8 0 15Q-12 8 -12 -3V-9Z', '#1469e4', 0)
+    shape(c, 'M0 -14L12 -9V-3Q12 8 0 15Z', '#1446ae', 0)
+    shape(c, 'M-2 -9H2V-4H8V1H2V7H-2V1H-8V-4H-2Z', '#eefaff', 0)
+  })
+  texture('bomb', 42, (c) => {
+    shape(c, 'M-17 -11L-11 -17H11L17 -11V11L11 17H-11L-17 11Z', '#ff453f', 2.5)
+    shape(c, 'M-15 1L15 -6V10L10 15H-10L-15 10Z', '#bc163c', 0)
+    shape(c, 'M-14 -8V-10L-10 -14H10L13 -11H-8Z', '#ffb697', 0)
+    shape(c, 'M-1 -6L2 -10L8 -6L5 -2A9 9 0 1 1 -1 -6Z', '#fff4d3', 1.6)
+    shape(c, 'M-7 3Q-7 -3 -1 -3Q-5 -1 -5 3Z', '#c4393e', 0)
+    shape(c, 'M8 -11L9 -15L11 -12L15 -12L12 -9L13 -6L9 -8L6 -9Z', '#ffeb70', 0)
+  })
   texture('raft', 64, (c) => {
     c.fillStyle = '#092a44ad'
     c.beginPath()
@@ -262,14 +262,15 @@ function artwork(scene: Phaser.Scene) {
       c.fill()
     }
   })
-  texture('pow', 36, (c) => {
-    shape(c, 'M0 -16L16 0L0 16L-16 0Z', '#ee8913', 2)
-    shape(c, 'M0 -13L13 0L0 11L-13 0Z', '#ffe54a', 0)
-    shape(c, 'M-7 -6L0 -13L7 -6L0 -9Z', '#fffacd', 0)
+  texture('pow', 46, (c) => {
+    shape(c, 'M-20 0L-12 -15H12L20 0L12 15H-12Z', '#ed861b', 2.5)
+    shape(c, 'M-18 -1L-11 -13H11L18 -1L11 10H-11Z', '#ffdc40', 0)
+    shape(c, 'M-15 -6L-11 -13H11L13 -10H-9Z', '#fff6ac', 0)
+    shape(c, 'M-5 10L0 7L5 10V13L0 10L-5 13Z', ink, 0)
     c.fillStyle = ink
-    c.font = '900 9px sans-serif'
+    c.font = '900 14px sans-serif'
     c.textAlign = 'center'
-    c.fillText('POW', 0, 3, 21)
+    c.fillText('POW', 0, 4, 30)
   })
 }
 
@@ -286,6 +287,7 @@ export class CombatView {
   private smoke: Phaser.GameObjects.Image[]
   private fire: Phaser.GameObjects.Image[]
   private sparks: Cue[] = []
+  private labels: Phaser.GameObjects.Text[]
   private active?: Flight
   constructor(scene: Phaser.Scene) {
     artwork(scene)
@@ -311,7 +313,21 @@ export class CombatView {
     this.smoke = sprites(16, 'smoke', 1)
     this.fire = sprites(16, 'fireball', 3.5)
     this.fleet = sprites(40, 'scout', 3)
-    this.pickups = sprites(32, 'pow', 4)
+    this.pickups = sprites(2, 'pow', 4)
+    this.labels = Array.from({ length: 2 }, () =>
+      scene.add
+        .text(0, 0, '', {
+          fontFamily: '"Barlow Condensed", sans-serif',
+          fontStyle: 'bold',
+          fontSize: '24px',
+          stroke: '#061b35',
+          strokeThickness: 5,
+          resolution: 2,
+        })
+        .setOrigin(0.5)
+        .setDepth(7)
+        .setVisible(false),
+    )
     this.effects = scene.add.graphics().setDepth(5)
     this.rounds = sprites(350, 'round', 8)
   }
@@ -353,7 +369,7 @@ export class CombatView {
           ? 'freighter'
           : e.sniper
             ? 'sniper'
-            : e.dropsPow
+            : e.dropsPow && f.canDropPow
               ? 'supply'
               : 'scout'
       const bank =
@@ -372,13 +388,6 @@ export class CombatView {
         .setAngle(bank)
         .setPosition(e.x, e.y)
       if (e.midboss) {
-        g.fillStyle(0x101832).fillRoundedRect(e.x - 43, e.y - 48, 86, 8, 3)
-        g.fillStyle(0xff7957).fillRect(
-          e.x - 41,
-          e.y - 46,
-          (82 * e.hp) / PETREL_HP,
-          4,
-        )
         if (e.hp < PETREL_HP / 2) {
           const x = e.x + 31
           fx.fillStyle(0x231830, 0.85).fillCircle(x, e.y, 10)
@@ -457,13 +466,40 @@ export class CombatView {
     while (n < this.rounds.length && this.rounds[n].visible)
       this.rounds[n++].setVisible(false)
 
+    for (const [i, label] of this.labels.entries()) {
+      const reward = f.rewards[i]
+      label.setVisible(!!reward)
+      if (!reward) continue
+      const age = (f.tick - reward.tick) / 60
+      if (label.text !== reward.text)
+        label.setText(reward.text).setColor(reward.color)
+      const dy = 50 + 30 * i + (reduced ? 0 : 24 * age)
+      label
+        .setPosition(
+          clamp(reward.x, 65, 295),
+          reward.y < 128 ? reward.y + dy : reward.y - dy,
+        )
+        .setAlpha(reduced ? 1 : Math.min(1, (1 - age) * 4))
+    }
     if (f.shield) {
-      fx.fillStyle(0x4effb3, 0.17).fillCircle(f.x, f.y, 28)
-      fx.lineStyle(2, 0x75ffb9).strokeCircle(f.x, f.y, 28)
+      fx.fillStyle(0x267cff, 0.3).fillCircle(f.x, f.y, 25)
+      fx.lineStyle(2, 0x91ceff).strokeCircle(f.x, f.y, 25)
     }
     if (f.immunity) fx.lineStyle(2, 0xffed9f, 0.85).strokeCircle(f.x, f.y, 26)
+    const fraction = f.burst ? f.burst / 240 : f.charge / 100
+    const start = -Math.PI / 2
+    fx.lineStyle(4, 0x062543, 0.55).strokeCircle(f.x, f.y, 31)
+    if (fraction)
+      fx.lineStyle(2.5, 0x65ffff)
+        .beginPath()
+        .arc(f.x, f.y, 31, start, start + 2 * Math.PI * fraction)
+        .strokePath()
+    const y = f.y + 31
+    fx.fillStyle(0x062543).fillCircle(f.x, y, 7)
+    fx.fillStyle(0x8cffff)
+      .fillTriangle(f.x + 2, y - 6, f.x - 4, y + 1, f.x + 1, y + 1)
+      .fillTriangle(f.x - 2, y + 6, f.x + 4, y - 1, f.x - 1, y - 1)
     if (f.burst) {
-      fx.lineStyle(3, 0x67ffff).strokeCircle(f.x, f.y, 30)
       for (const side of [-1, 1]) {
         const x = f.x + side * 22
         const zig = reduced ? 4 : Math.sin(Math.floor(f.tick / 4)) * 5

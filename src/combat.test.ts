@@ -86,6 +86,7 @@ it('adds streams, converts surplus chips and scatters one recoverable level on d
     chip(f)
     expect(f.gunLevel).toBe(1 + Math.floor(i / 2))
   }
+  expect(f.rewards.map((r) => r.text)).toContain('GUN LV3!')
   step(f, 4)
   expect(f.shots.filter((s) => s.active && s.y === f.y - 17)).toHaveLength(6)
   chip(f)
@@ -110,6 +111,7 @@ it('scores the tenth kill at the old multiplier, caps at five and expires after 
   step(f, 30)
   f.thunderclap()
   expect(f.score).toBe(500)
+  expect(f.chips).toHaveLength(1)
   f.chain = 60
   expect(f.multiplier).toBe(5)
   f.enemies.length = 0
@@ -145,7 +147,7 @@ it('ends immediately on hull loss', () => {
 it('replays the same five minutes of pad inputs twice, including the Petrel kill', () => {
   // Capture a scripted trace once. Playback has no access to enemy positions.
   const trace = Array.from({ length: 18000 }, (_, t) => ({
-    dx: (t < 14400 ? 110 : 100) * (Math.sin((t + 1) / 38) - Math.sin(t / 38)),
+    dx: (t < 14400 ? 108 : 100) * (Math.sin((t + 1) / 38) - Math.sin(t / 38)),
     bomb: t === 6300 || t === 6710,
   }))
   const replay = () => {
@@ -233,7 +235,22 @@ it('requires 42 consecutive ticks in each of three moving rescue rings', () => {
   expect(count).toBe(3)
 })
 
-it('drops both POW and cycling cargo from marked transports', () => {
+it('banks surplus formation drops as points and reserves room for recovery', () => {
+  const f = new Flight()
+  step(f, 46)
+  const first = f.chips[0]
+  f.thunderclap()
+  expect(f.chips).toEqual([first])
+  expect([f.kills, f.score]).toEqual([5, 700])
+  f.power = 4
+  step(f, 72)
+  round(f)
+  step(f)
+  expect(f.gunLevel).toBe(2)
+  expect(f.chips.map((c) => c.recovery)).toEqual([false, true])
+})
+
+it('drops only one alternating shield or bomb from transports', () => {
   const f = new Flight()
   f.x = 24
   f.immunity = DURATION
@@ -243,19 +260,17 @@ it('drops both POW and cycling cargo from marked transports', () => {
     const plane = f.enemies.find((e) => e.cargo && e.hp > 0 && e.y > 0)
     if (!plane) continue
     f.bombs = 1
-    const start = f.chips.length
     f.thunderclap()
-    const loot = f.chips.slice(start).filter((c) => c.y === plane.y)
-    expect(loot).toHaveLength(2)
-    expect(loot.some((c) => !c.cargo)).toBe(true)
+    const loot = f.chips.filter((c) => c.y === plane.y)
+    expect(loot).toHaveLength(1)
     drops.push(loot.find((c) => c.cargo)?.cargo)
   }
-  expect(drops).toEqual(['rapid', 'shield', 'bomb', 'rapid'])
+  expect(drops).toEqual(['shield', 'bomb', 'shield', 'bomb'])
 })
 
-it('collects within 48, grants six seconds of rapid fire, blocks one hit and converts excess bombs', () => {
+it('pulls nearby drops gently, blocks one hit and converts excess bombs', () => {
   const f = new Flight('Cadet', true)
-  const drop = (cargo: 'rapid' | 'shield' | 'bomb', dx = 0) => {
+  const drop = (cargo: 'shield' | 'bomb', dx = 0) => {
     f.chips.push({
       x: f.x + dx,
       y: f.y - 1.65,
@@ -266,11 +281,11 @@ it('collects within 48, grants six seconds of rapid fire, blocks one hit and con
     })
     step(f)
   }
-  drop('rapid', 49)
-  expect(f.rapid).toBe(0)
-  drop('rapid', 48)
-  expect(f.rapid).toBe(360)
-  drop('shield')
+  drop('shield', 55)
+  expect(f.chips[0].x).toBeLessThan(f.x + 55)
+  expect(f.shield).toBe(false)
+  step(f, 18)
+  expect(f.rewards[0].text).toBe('+SHIELD')
   f.power = 4
   round(f)
   step(f)
@@ -280,11 +295,7 @@ it('collects within 48, grants six seconds of rapid fire, blocks one hit and con
   const score = f.score
   drop('bomb')
   expect([f.score - score, f.bombs]).toEqual([250, 3])
-  f.immunity = 600
-  step(f, 355)
-  expect(f.rapid).toBe(1)
-  step(f)
-  expect(f.rapid).toBe(0)
+  expect(f.rewards.map((r) => r.text)).toEqual(['+SHIELD', '+BOMB', '+250'])
 })
 
 it('locks Petrel for 54 ticks, alternates fans and lets an undefeated ship withdraw before sector three', () => {

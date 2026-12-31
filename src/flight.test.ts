@@ -34,7 +34,11 @@ describe('Kestrel', () => {
     expect(game.shots.filter((s) => s.active).map((s) => s.x)).toEqual([
       169, 191,
     ])
-    for (let i = 0; i < 3000; i++) game.advance(STEP_MS)
+    for (let i = 0; i < 3000; i++) {
+      game.chips.length = 0 // Keep the firing pattern at Lv1.
+      game.advance(STEP_MS)
+    }
+    expect(game.gunLevel).toBe(1)
     expect(game.shots.length).toBe(pool.length)
     expect(game.shots.every((shot, i) => shot === pool[i])).toBe(true)
     expect(game.shots.filter((s) => s.active).length).toBeLessThanOrEqual(14)
