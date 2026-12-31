@@ -357,3 +357,223 @@ canvas {
     font-size: 17px;
   }
 }
+
+#volume {
+  width: 47%;
+}
+header {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  height: 76px;
+  padding: 0 54px 0 14px;
+  flex: none;
+  background: linear-gradient(#112f48, #061f35);
+}
+.stats,
+.meters,
+.meters div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.stats {
+  font-size: 18px;
+}
+#hull {
+  color: #ff806e;
+  letter-spacing: 2px;
+}
+#chain,
+#level,
+#bombs,
+#best {
+  color: #ffd15a;
+}
+#coil {
+  color: #6aeeff;
+}
+.meters div {
+  flex: 1;
+}
+.meters b {
+  text-transform: uppercase;
+  font: 900 15px 'Barlow Condensed';
+  white-space: nowrap;
+}
+meter {
+  min-width: 0;
+  width: 100%;
+  height: 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #264962;
+  border: none;
+  border-radius: 3px;
+  overflow: hidden;
+}
+meter::-webkit-meter-bar {
+  background: #264962;
+  border: none;
+  border-radius: 0;
+  height: 100%;
+}
+#power::-webkit-meter-optimum-value {
+  background: #ffc633;
+}
+#charge::-webkit-meter-optimum-value {
+  background: #52f2fc;
+}
+#pause {
+  position: absolute;
+  right: 3px;
+  top: 12px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+#bomb {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  width: 52px;
+  height: 52px;
+  background: #112841;
+  border: 2px solid #ffc248;
+  color: #ffc248;
+  border-radius: 50%;
+  padding: 0;
+}
+.left #bomb {
+  right: auto;
+  left: 12px;
+}
+#bomb:disabled {
+  opacity: 0.45;
+}
+#results {
+  width: 78%;
+  text-align: center;
+}
+#total {
+  font-size: clamp(32px, 6dvh, 48px);
+  letter-spacing: 3px;
+}
+#recap {
+  line-height: 1.55;
+  white-space: pre-line;
+  font-size: 15px;
+  color: #b3e6ef;
+}
+#retry {
+  margin: 4px 0 14px;
+}
+#overlay {
+  background: #041d36e8;
+  text-align: center;
+}
+#status {
+  margin: 0;
+}
+#hint {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+@media (orientation: portrait) {
+  #field {
+    width: min(
+      100%,
+      (
+          100dvh - 188px - env(safe-area-inset-top) -
+            env(safe-area-inset-bottom)
+        ) *
+        0.75
+    );
+  }
+}
+@media (orientation: landscape) {
+  header {
+    flex: 1;
+    height: 100%;
+    padding: 6px;
+    align-items: center;
+  }
+  .stats,
+  .meters,
+  .meters div {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .meters,
+  .meters div {
+    width: 90%;
+    max-width: 160px;
+    gap: 5px;
+  }
+  #pause {
+    position: static;
+  }
+  #score {
+    font-size: clamp(17px, 4vw, 30px);
+  }
+  #pad span {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  dialog {
+    padding: 9px 20px;
+  }
+  label {
+    height: 38px;
+  }
+  select {
+    padding: 4px;
+  }
+  form {
+    margin: 6px 0;
+  }
+  #recap {
+    font-size: 13px;
+    margin: 10px 0;
+  }
+}
+@media (max-height: 330px) {
+  .stats {
+    font-size: 14px;
+  }
+  #status {
+    font-size: 23px;
+  }
+  #total {
+    font-size: 26px;
+  }
+}
+#brief {
+  margin-top: 10px;
+  width: 84%;
+  font-size: clamp(12px, 3.6dvh, 16px);
+  line-height: 1.35;
+  color: #c2e8ee;
+}
+#brief strong {
+  font-size: 19px;
+  color: #ffce45;
+}
+#brief p {
+  margin: 8px 0;
+}
+@media (max-width: 360px) {
+  header {
+    padding-left: 6px;
+  }
+  .stats {
+    font-size: 15px;
+  }
+  .stats strong {
+    font-size: 19px;
+  }
+  .meters b {
+    font-size: 13px;
+  }
+}

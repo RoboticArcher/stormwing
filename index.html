@@ -88,26 +88,77 @@
         <label
           >Sensitivity<select id="gain">
             <option value="0.75">Low</option>
-            <option value="1">Normal</option>
+            <option value="1" selected>Normal</option>
             <option value="1.25">High</option>
           </select></label
         >
+        <label
+          >Thunderclap<select id="trigger">
+            <option value="tap">Tap pad</option>
+            <option value="button">Button</option>
+          </select></label
+        >
+        <label
+          >Sound effects<input
+            id="volume"
+            type="range"
+            min="0"
+            max="100"
+            value="60"
+        /></label>
         <label>Reduce motion<input type="checkbox" id="reduce" /></label>
         <form method="dialog"><button class="gold">Done</button></form>
       </dialog>
       <section id="flight" hidden>
         <header>
-          <img src="/badge.svg" alt="" /><strong>Kestrel</strong
-          ><span>Twin guns · Lv1</span
-          ><button id="pause" aria-label="Pause">Ⅱ</button>
+          <div class="stats">
+            <strong id="score">000000</strong>
+            <span id="chain">×1</span>
+            <strong id="clock">1:00</strong>
+            <span id="hull" aria-label="Hull">♥♥♥</span>
+            <span id="bombs">◆ 2</span>
+          </div>
+          <div class="meters">
+            <div>
+              <b id="level">POW Lv1</b><meter id="power" max="8"></meter>
+            </div>
+            <div>
+              <b id="coil">Lightning</b><meter id="charge" max="100"></meter>
+            </div>
+          </div>
+          <button id="pause" aria-label="Pause">Ⅱ</button>
         </header>
         <div id="field">
           <div id="overlay" hidden>
             <h2 id="status">Paused</h2>
+            <div id="brief">
+              <strong>60-second score attack</strong>
+              <p>
+                Protect the white core. Dodge coral rounds and move off locked
+                red lines.
+              </p>
+              <p>
+                Skim rounds to charge lightning. Collect two gold POW chips per
+                gun level.
+              </p>
+              <p>
+                Every ten kills raises your multiplier. Chain kills within 2.5
+                seconds.
+              </p>
+            </div>
+            <div id="results" hidden>
+              <strong id="total"></strong>
+              <div id="best"></div>
+              <p id="recap"></p>
+              <button class="gold" id="retry">Retry</button>
+            </div>
             <button id="home">Return to title</button>
           </div>
         </div>
-        <div id="pad"><span id="hint">Drag to steer</span><i></i></div>
+        <div id="pad">
+          <span id="hint">Drag to steer</span><i></i
+          ><button id="bomb" hidden aria-label="Thunderclap">◆</button>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
