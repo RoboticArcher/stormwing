@@ -130,9 +130,9 @@
       <dialog id="chart">
         <h2>Route map <span id="lit"></span></h2>
         <div id="atlasMap">
-          <b>Sunlit Atolls</b><b>Brass Canyon</b>
+          <b>Sunlit Atolls</b><b>Brass Canyon</b><b>Aurora Strait</b>
           <svg
-            viewBox="0 0 300 202"
+            viewBox="0 0 300 303"
             preserveAspectRatio="none"
             id="links"
           ></svg>
@@ -149,6 +149,7 @@
         </div>
         <nav>
           <button id="fleetTab">Aircraft</button
+          ><button id="masterTab">Mastery</button
           ><button id="shopTab">Workshop</button
           ><button id="saveTab">Saves</button>
         </nav>
@@ -179,6 +180,18 @@
           <button id="range">Firing range · 30s</button>
           <button id="equip" class="gold">Equip</button>
         </div>
+        <div id="masterPanel" hidden>
+          <div id="insignia">
+            <img alt="" id="portrait" /><strong id="rank"></strong
+            ><span id="marks"></span>
+          </div>
+          <div>
+            <div id="milestones"></div>
+            <p id="trade"></p>
+            <button id="gun"></button> <button id="finish"></button>
+            <p id="challenge"></p>
+          </div>
+        </div>
         <div id="shopPanel" hidden>
           <p>Equip one part for free. Earn 10 scrap per sector.</p>
           <div id="parts"></div>
@@ -205,7 +218,7 @@
             <strong id="cache">Offline cache pending</strong>
             <p>
               On iPhone, tap Share in Safari, then Add to Home Screen. Open once
-              online to cache all six routes.
+              online to cache all nine routes.
             </p>
           </div>
         </div>

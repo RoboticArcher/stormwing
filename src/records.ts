@@ -1,3 +1,4 @@
+import type { Fleet } from './mastery'
 import { pilot, callsigns, modules } from './workshop'
 import type { Difficulty, Flight } from './flight'
 
@@ -11,6 +12,7 @@ type Route = {
   medals: string[]
 }
 export interface Logbook {
+  mastery?: Fleet
   exp: number
   pilots: number
   routes?: Record<number, Record<Difficulty, Route>>

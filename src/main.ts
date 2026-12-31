@@ -1,9 +1,11 @@
+import { Aurora } from './aurora'
+import { alternates, milestones, outfit } from './mastery'
 import { setupHangar } from './hangar'
 import { stock, loadout, pilot } from './workshop'
 import { Canyon } from './canyon'
 import { cardFace, paths } from './cards'
 import { planes, type Plane } from './lab'
-import { routes, canyonLegs } from './campaign'
+import { routes, canyonLegs, polarLegs } from './campaign'
 import { medals, page, unlocked, freshLog, available, bestKey } from './records'
 import { legs } from './atolls'
 import { CombatView } from './combat'
@@ -12,6 +14,7 @@ import Phaser from 'phaser'
 import { Flight, clamp, DURATION, CORE } from './flight'
 import { Atolls } from './terrain'
 import {
+  editProfile,
   readControls,
   saveControls,
   readSave,
@@ -121,6 +124,8 @@ function bankProgress() {
   const stop = Math.min(8, Math.floor(sim.tick / 1800))
   if (stop !== banked || mode === 'paused') {
     if (stop === 2 && banked < stop)
+      sim.lessons.add('Each sector earns a mastery mark')
+    if (stop === 2 && banked < stop)
       sim.lessons.add('Sectors earn scrap for the workshop')
     banked = stop
     checkpoint()
@@ -161,13 +166,83 @@ const descriptions = {
   Needle: 'Lightning repeats your last rail shot.',
   Atlas: 'Lightning adds two escort planes.',
 }
+function mastery(plane: Plane) {
+  const m = log.mastery?.[plane]
+  const { rank, alternate, gold } = outfit(m)
+  const [name, trade] = alternates[plane]
+  show('rank', plane + ' · Rank ' + rank)
+  show('marks', (m?.marks ?? 0) + ' marks · +1 per sector · +2 per clear')
+  const img = element('portrait') as HTMLImageElement
+  img.src = '/' + plane.toLowerCase() + '.svg'
+  img.classList.toggle('gilded', gold)
+  element('milestones').replaceChildren(
+    ...milestones.map((n, i) => {
+      const node = document.createElement('span')
+      node.classList.toggle('earned', rank > i)
+      node.innerHTML =
+        '<b>' +
+        (rank > i ? '✓ ' : '') +
+        n +
+        '</b>' +
+        ['Decal', 'Gun', 'Trail', 'Trial', 'Gold'][i]
+      return node
+    }),
+  )
+  show('trade', name + ' · ' + trade)
+  show(
+    'gun',
+    rank < 2
+      ? 'Unlock at 12 marks'
+      : alternate
+        ? 'Switch to standard gun'
+        : 'Equip ' + name,
+  )
+  const gun = element('gun') as HTMLButtonElement
+  gun.disabled = rank < 2
+  gun.onclick = () => changeMastery(plane, 'alternate', !alternate)
+  show('finish', gold ? 'Use original colors' : 'Use gold finish')
+  element('finish').hidden = rank < 5
+  element('finish').onclick = () => changeMastery(plane, 'classic', gold)
+  show(
+    'challenge',
+    rank < 4
+      ? 'At 40 marks, unlock the flight trial.'
+      : m?.challenge
+        ? '★ Flight trial complete'
+        : 'Trial · Clear with ' + name + ' and no bombs.',
+  )
+}
+async function changeMastery(
+  plane: Plane,
+  key: 'alternate' | 'classic',
+  value: boolean,
+) {
+  try {
+    log = await editProfile((p) => {
+      p.mastery![plane]![key] = value
+    })
+    renderTitle()
+    show('saveError', '')
+  } catch {
+    show('saveError', 'Could not save changes. Try again.')
+  }
+}
 function inspect(plane: Plane) {
+  mastery(plane)
   preview = plane
   const locked = !available(log, plane)
   for (const p of planes) {
     const card = element(p.toLowerCase())
     card.setAttribute('aria-pressed', String(p === plane))
     card.classList.toggle('locked', !available(log, p))
+    card
+      .querySelector('img')!
+      .classList.toggle('gilded', outfit(log.mastery?.[p]).gold)
+    const gunLabel = card.querySelector('small')!
+    gunLabel.dataset.standard ??= gunLabel.textContent ?? ''
+    gunLabel.textContent = outfit(log.mastery?.[p]).alternate
+      ? alternates[p][0]
+      : gunLabel.dataset.standard
     card.title = available(log, p) ? p : p + ' · Range only'
   }
   show(
@@ -219,12 +294,15 @@ const selectedMode = () => (difficulty.value === 'Cadet' ? 'Cadet' : 'Standard')
 const canFly = (id: number) => id === 1 || unlocked(log, id - 1)
 function map() {
   const points = [
-    [49, 47],
-    [150, 47],
-    [251, 47],
-    [251, 148],
-    [150, 148],
-    [49, 148],
+    [49, 40],
+    [150, 40],
+    [251, 40],
+    [251, 141],
+    [150, 141],
+    [49, 141],
+    [49, 242],
+    [150, 242],
+    [251, 242],
   ]
   const ports = element('ports')
   ports.replaceChildren()
@@ -274,7 +352,7 @@ function map() {
     ports.append(port)
   })
   element('links').innerHTML = lines
-  show('lit', lit + '/6 lit')
+  show('lit', lit + '/' + routes.length + ' lit')
   if (!chart.open) chart.showModal()
 }
 element('map').onclick = map
@@ -287,6 +365,7 @@ function renderTitle() {
     equipped === 'Kestrel'
       ? '/kestrel-poster.svg'
       : '/' + equipped.toLowerCase() + '.svg'
+  hero.classList.toggle('gilded', outfit(log.mastery?.[equipped]).gold)
   hero.alt = equipped + ' courier plane'
   const stats = page(log, route)[selectedMode()]
   const best = stats[bestKey(equipped)]
@@ -444,7 +523,10 @@ function pause() {
     'sector',
     sim.range
       ? 'Range'
-      : (sim.boss?.name ?? (sim.canyon ? canyonLegs : legs)[sim.leg]),
+      : (sim.boss?.name ??
+          (sim.route >= 7 ? polarLegs : sim.canyon ? canyonLegs : legs)[
+            sim.leg
+          ]),
   )
   show('rescued', sim.range ? 'No rewards' : 'Pilots ' + sim.rescued + '/3')
   show(
@@ -465,6 +547,9 @@ function pause() {
             'Bait the cannon, then dodge.',
             'Shoot the glowing couplings.',
             'Dodge the cannon. Hit glowing couplings.',
+            'Shoot the unshielded engine.',
+            'Move with the turning fan.',
+            'Follow the unlit engine. Hit the exposed core.',
           ][sim.route - 1]
         : 'Dodge red lines. Hold in SOS rings to rescue.',
   )
@@ -657,6 +742,7 @@ function start(range: boolean, restored?: Flight) {
       range,
       range ? 1 : route,
       loadout(log),
+      outfit(log.mastery?.[range ? preview : equipped]),
     )
   if (!range && !restored) record.begin().catch(saveWarning)
   mode = 'flying'
@@ -800,6 +886,7 @@ class Sky extends Phaser.Scene {
   private plane!: Phaser.GameObjects.Image
   private core!: Phaser.GameObjects.Arc
   private shadow!: Phaser.GameObjects.Image
+  private aurora?: Aurora
   private canyon?: Canyon
   private sea!: Atolls
   private bullets: Phaser.GameObjects.Image[] = []
@@ -877,6 +964,43 @@ class Sky extends Phaser.Scene {
     })
   }
 
+  private livery() {
+    const base = sim.plane.toLowerCase()
+    const { rank, gold } = sim.outfit
+    if (!rank) return base
+    const key = base + (gold ? '-gold' : '-star')
+    if (this.textures.exists(key)) return key
+    const texture = this.textures.createCanvas(key, 200, 200)!
+    const c = texture.context
+    c.drawImage(
+      this.textures.get(base).getSourceImage() as HTMLImageElement,
+      0,
+      0,
+      200,
+      200,
+    )
+    if (gold) {
+      const pixels = c.getImageData(0, 0, 200, 200)
+      const d = pixels.data
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 0.35 * d[i] + 0.5 * d[i + 1] + 0.15 * d[i + 2]
+        if (v < 50) continue
+        d[i] = v * 1.65
+        d[i + 1] = v * 1.29 - 23
+        d[i + 2] = v > 177 ? (v - 177) * 2.5 + 34 : 22
+      }
+      c.putImageData(pixels, 0, 0)
+    }
+    c.translate(56, 101)
+    c.fillStyle = '#15294a'
+    c.beginPath()
+    c.arc(0, 0, 15, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = '#ffe985'
+    c.fill(new Path2D('M0-13L4-4L13-4L6 3L8 12L0 7L-8 12L-6 3L-13-4L-4-4Z'))
+    texture.refresh()
+    return key
+  }
   private contrails(reduced: boolean) {
     const g = this.trail.clear()
     if (this.lastFlight !== sim) {
@@ -884,7 +1008,7 @@ class Sky extends Phaser.Scene {
       const manta = sim.plane !== 'Kestrel'
       this.prop.setVisible(!manta)
       this.plane
-        .setTexture(sim.plane.toLowerCase())
+        .setTexture(this.livery())
         .setDisplaySize(manta ? 57 : 48, manta ? 57 : 48)
       this.shadow
         .setTexture(sim.plane.toLowerCase())
@@ -904,7 +1028,11 @@ class Sky extends Phaser.Scene {
         this.history[(tick + this.history.length - age) % this.history.length]
       if (point.tick !== tick - age || point.tick < 0) continue
       const fade = 1 - age / this.history.length
-      g.lineStyle(1 + 2 * fade, 0xdcffff, fade * 0.64)
+      g.lineStyle(
+        1 + 2 * fade,
+        sim.outfit.rank >= 3 ? (age < 6 ? 0x64ffcc : 0xc099ff) : 0xdcffff,
+        fade * 0.64,
+      )
       for (const side of [-1, 1]) {
         const offset = 19 * side
         g.lineBetween(
@@ -936,6 +1064,8 @@ class Sky extends Phaser.Scene {
     this.combat.draw(sim, reduced)
     sound.play(sim)
     sim.cues.length = 0
+    if (sim.route >= 7 && !this.aurora) this.aurora = new Aurora(this)
+    this.aurora?.draw(tick, sim.route, reduced)
     if (sim.canyon && !this.canyon) this.canyon = new Canyon(this)
     this.canyon?.draw(tick, sim.route, reduced)
     this.sea.draw(tick, reduced, sim.boss?.wreck, sim.route)
@@ -1050,6 +1180,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         reg.installing?.addEventListener('statechange', activateUpdate)
     })
     .then(() => navigator.serviceWorker.ready)
-    .then(() => show('cache', 'Ready offline · All six routes'))
+    .then(() => show('cache', 'Ready offline · All nine routes'))
     .catch(() => show('cache', 'Offline cache unavailable'))
 }

@@ -43,6 +43,36 @@ function artwork(scene: Phaser.Scene) {
       shape(c, 'M0-9L3-4V4H-3V-4Z', '#edffff', 0)
       shape(c, 'M-4 3H4L0 11Z', name === 'heavy' ? '#70ffe6' : '#ffc366', 0)
     })
+  for (const rotor of [false, true])
+    texture(rotor ? 'rotor' : 'drone', 64, (c) => {
+      const coat = c.createLinearGradient(0, -20, 0, 20)
+      ;['#62509a', '#dbf7ff', '#8494d3', '#463d85'].forEach((v, i) =>
+        coat.addColorStop(i / 3, v),
+      )
+      if (!rotor) c.scale(0.72, 0.72)
+      for (const d of [-1, 1]) {
+        c.save()
+        c.scale(d, 1)
+        shape(
+          c,
+          rotor ? 'M0-13L28-19L24 9L14 20L0 15Z' : 'M0-16L24-24L20 4L9 16H0Z',
+          coat,
+          2,
+        )
+        shape(c, 'M13-9L23-15L19 1L10 9Z', '#6034a5')
+        shape(c, 'M14-5L21-10L18-4L13 0Z', '#fbb1fe', 0)
+        c.restore()
+      }
+      shape(c, 'M0-21L16-11V10L0 23L-16 10V-11Z', coat, 2)
+      shape(c, 'M0-16L12-8V7L0 17L-12 7V-8Z', '#242042')
+      if (rotor) {
+        for (let i = 0; i < 6; i++) {
+          shape(c, 'M0-3L-6-10L1-13L4-6Z', '#ff9162', 0.8)
+          c.rotate(Math.PI / 3)
+        }
+      } else shape(c, 'M0-11L9-7V0Q8 7 0 12Q-8 7-9 0V-7Z', '#ce89ff', 0)
+      shape(c, 'M0-6L4 0L0 6L-4 0Z', '#fffcdc', 0)
+    })
   texture('shell', 28, (c) => {
     shape(c, 'M0-13Q10-10 11 1L8 8H-8L-11 1Q-10-10 0-13Z', '#16bdda', 2)
     shape(c, 'M0-11Q6-7 6 1H-6Q-6-7 0-11Z', '#dffffd', 0)
@@ -467,6 +497,26 @@ export class CombatView {
     let n = 0
     for (const e of f.enemies) {
       if (e.hp <= 0 || e.y < -45) continue
+      const drone = f.protector(e)
+      if (drone) {
+        g.lineStyle(6, 0x471783).lineBetween(e.x, e.y, drone.x, drone.y)
+        g.lineStyle(2, 0xf1bbff).lineBetween(e.x, e.y, drone.x, drone.y)
+        fx.fillStyle(0x963bff, 0.44).fillCircle(e.x, e.y, 31)
+        fx.lineStyle(2.5, 0xe1a7ff).strokeCircle(e.x, e.y, 31)
+      }
+      if (e.special === 'rotor' && e.age <= 160 && e.age % 50 >= 35) {
+        for (let j = -2; j <= 2; j++) {
+          const a = e.angle + j * 0.32
+          const dx = Math.cos(a),
+            dy = Math.sin(a)
+          fx.lineStyle(2, 0xffcc71).lineBetween(
+            e.x + dx * 25,
+            e.y + dy * 25,
+            e.x + dx * 33,
+            e.y + dy * 33,
+          )
+        }
+      }
       if (e.special === 'train') {
         for (const dy of [-9, 9]) {
           g.lineStyle(5, 0x231c35, 0.7).lineBetween(0, e.y + dy, 360, e.y + dy)

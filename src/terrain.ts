@@ -1,3 +1,4 @@
+import { floe } from './aurora'
 import { rock } from './canyon'
 import type Phaser from 'phaser'
 import { randomStream } from './flight'
@@ -652,6 +653,13 @@ export class Atolls {
       c.scale(2, 2)
       beacon(c, 0, 0)
     })
+    texture('iceport', 280, 240, (c) => {
+      floe(c, 140, 139, 82, 122)
+      village(c, 126, 155, 0.86)
+      c.translate(140, 124)
+      c.scale(2, 2)
+      beacon(c, 0, 0)
+    })
     this.harbour = scene.add
       .image(180, 0, 'harbour')
       .setScale(0.5)
@@ -681,11 +689,14 @@ export class Atolls {
   draw(tick: number, reduced = false, wreck = 0, route = 1) {
     if (this.hidden !== route >= 4) {
       this.hidden = route >= 4
-      this.harbour.setTexture(this.hidden ? 'railport' : 'harbour')
       for (const s of [...this.scenery, ...this.weather, ...this.rain])
         s.setVisible(!this.hidden)
       this.still?.setVisible(false)
     }
+    if (wreck)
+      this.harbour.setTexture(
+        route >= 7 ? 'iceport' : this.hidden ? 'railport' : 'harbour',
+      )
     const shift = route >= 4 ? 0 : (route - 1) * 390
     const t = reduced ? 0 : tick + shift
     const fade = (start: number) =>

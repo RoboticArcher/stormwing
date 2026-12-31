@@ -234,12 +234,12 @@ export class Canyon {
     this.layers.forEach((pair, i) =>
       pair.forEach((sprite, j) =>
         sprite
-          .setVisible(route >= 4)
+          .setVisible(route >= 4 && route <= 6)
           .setY(((t * [0.61, 0.89, 1.7][i]) % 960) - 960 * j),
       ),
     )
     this.light
-      .setVisible(route >= 4)
+      .setVisible(route >= 4 && route <= 6)
       .setTintFill([0xffb764, 0x692341, 0x232451][route - 4] ?? 0)
       .setAlpha(0.08 + 0.06 * (route - 4) + 0.05 * Math.sin(t * 0.001))
   }

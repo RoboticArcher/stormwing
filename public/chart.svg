@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 320" preserveAspectRatio="none">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 480" preserveAspectRatio="none">
 <defs>
 <linearGradient id="water" x2=".6" y2=".6"><stop stop-color="#083361"/><stop offset=".55" stop-color="#2498ab"/><stop offset="1" stop-color="#12627b"/></linearGradient>
 <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#da975a"/><stop offset="1" stop-color="#753b46"/></linearGradient>
@@ -11,5 +11,9 @@
 <path fill="url(#rock)" stroke="#e6c683" stroke-width="4" d="M-5 135L28 163 80 151 170 166 210 142 296 162 369 121V330H-5Z"/>
 <path d="M300 140Q148 200 210 223T87 289L65 330" fill="none" stroke="#67404d" stroke-width="34"/><path d="M300 140Q148 200 210 223T87 289L65 330" fill="none" stroke="#46a3a8" stroke-width="12"/>
 <use xlink:href="#mesa" x="5" y="190"/><use xlink:href="#mesa" x="138" y="201" transform="rotate(-11 138 201)"/><use xlink:href="#mesa" x="282" y="210"/><use xlink:href="#mesa" x="160" y="315"/><use xlink:href="#mesa" x="-62" y="290"/>
-<path fill="url(#grid)" d="M0 0H360V320H0Z"/>
+<path fill="#173962" d="M0 318L104 303L207 326L360 303V480H0Z"/>
+<path fill="#5883aa" stroke="#98e3f2" stroke-width="5" d="M0 350L58 324L97 356L72 392L30 382L0 403ZM223 370L285 330L360 344V400L312 376L286 401ZM91 480L126 435L206 418L261 480Z"/>
+<path fill="#c1e5f9" d="M0 354L57 327L34 355L70 382ZM232 369L287 334L314 365L287 351ZM127 437L203 420L175 455Z"/>
+<path fill="none" stroke="#43ffd4" opacity=".32" stroke-width="13" d="M-10 454Q92 357 181 392T385 408"/>
+<path fill="url(#grid)" d="M0 0H360V480H0Z"/>
 </svg>

@@ -1,3 +1,4 @@
+import { outfit as defaultOutfit, alternates } from './mastery'
 import { effect, type loadout } from './workshop'
 import { schedules, routes } from './campaign'
 import {
@@ -40,7 +41,8 @@ type Enemy = Point & {
   id: number
   origin: number
   age: number
-  special?: 'barge' | 'layer' | 'mine' | 'train'
+  guard?: number
+  special?: 'drone' | 'rotor' | 'barge' | 'layer' | 'mine' | 'train'
   sniper: boolean
   hp: number
   angle: number
@@ -130,6 +132,7 @@ export class Flight {
   noticeUntil = 0
   immunity = 0
   bombs = 2
+  bombsUsed = 0
   power = 0
   charge = 0
   burst = 0
@@ -192,7 +195,9 @@ export class Flight {
     readonly range = false,
     readonly route = 1,
     gear?: ReturnType<typeof loadout>,
+    readonly outfit = defaultOutfit(),
   ) {
+    if (outfit.alternate) this.lessons.add(alternates[plane][0] + ' equipped')
     this.cardSeed = draftSeed ?? 0
     this.build = new Build(
       () => (this.cardSeed = nextSeed(this.cardSeed)) / 4294967296,
@@ -206,7 +211,7 @@ export class Flight {
     }
     this.hull = this.maxHull =
       (difficulty === 'Cadet' ? 5 : 3) + (plane === 'Atlas' ? 1 : 0)
-    if (plane === 'Atlas') this.lastShot = -30
+    if (plane === 'Atlas' || outfit.alternate) this.lastShot = -30
   }
   // IndexedDB preserves Sets and Infinity. Keep empty pool slots implicit and
   // restore each active projectile at its original index for stable hit order.
@@ -243,7 +248,7 @@ export class Flight {
     return routes[this.route - 1]
   }
   get canyon() {
-    return this.route >= 4
+    return this.route >= 4 && this.route <= 6
   }
   get leg() {
     return Math.min(4, Math.floor(this.tick / 3600))
@@ -315,6 +320,7 @@ export class Flight {
     if (this.build.hand.length) return
     if (this.done || this.cleared || !this.bombs) return
     this.bombs--
+    this.bombsUsed++
     this.cue('bomb')
     this.immunity = Math.max(this.immunity, 72)
     for (const b of this.hostile) b.active = false
@@ -375,13 +381,17 @@ export class Flight {
     if (!b.ready) return
     if (b.age === 121)
       this.lessons.add(
-        b.rail
-          ? b.route === 5
-            ? 'Shoot glowing brass couplings'
-            : 'Bait the cannon, then dodge'
-          : b.route === 2
-            ? 'Weave between the fan shots'
-            : 'Break a side gun to stop its fire',
+        b.polar
+          ? b.route === 8
+            ? 'Follow the turn of the fan'
+            : 'Shoot the engine without a shield'
+          : b.rail
+            ? b.route === 5
+              ? 'Shoot glowing brass couplings'
+              : 'Bait the cannon, then dodge'
+            : b.route === 2
+              ? 'Weave between the fan shots'
+              : 'Break a side gun to stop its fire',
       )
     // Hull and outboard nacelles use separate swept circles.
     for (const [dx, dy, r] of hull) {
@@ -398,6 +408,30 @@ export class Flight {
         this.hit(b.name + ' collision')
     }
     if (!this.hull || !b.ready) return
+    if (b.polar) {
+      b.phaseTick++
+      const beat = b.exposed ? b.phaseTick % 48 : b.cycle % 60
+      b.fan = beat < 24 ? beat + 1 : 0
+      if (beat === 24) {
+        const muzzle = { x: b.x, y: b.y + 42, angle: b.fanAngle }
+        if (b.route === 7) {
+          for (const dx of [-110, -55, 0, 55, 110])
+            this.shoot(
+              { ...muzzle, x: b.x + dx, angle: Math.PI / 2 },
+              0,
+              false,
+              true,
+            )
+        } else {
+          for (let i = -3; i <= 3; i++)
+            this.shoot(muzzle, i * 0.27, false, true)
+        }
+        this.cue('alert', muzzle)
+      }
+      if (b.route === 9 && b.cycle === 150)
+        this.lessons.add('The fan reverses as shields swap')
+      return
+    }
     const time = b.age - ENTRY
     for (const [i, g] of b.guns.entries()) {
       if (!g.hp) continue
@@ -438,10 +472,23 @@ export class Flight {
       b.open && [-52, 52].some((dx) => touches(b.x + dx, b.y + 9, 17))
     const gun =
       !b.rail && b.guns.find((g) => g.hp > 0 && touches(g.x, g.y - 5, 26))
-    if (coupling) this.strike(b, damage * 3)
+    if (b.polar && b.route !== 8 && touches(b.x - 86 * b.unlit, b.y + 4, 31)) {
+      s.active = false
+      return
+    }
+    if (b.polar && b.route !== 8 && touches(b.x + 86 * b.unlit, b.y + 4, 29))
+      this.strike(b, damage * 1.75)
+    else if (coupling) this.strike(b, damage * 3)
     else if (gun) this.strike(b, damage, gun)
     else if (touches(b.x, b.y + 10, 34))
-      this.strike(b, b.exposed ? damage * 2 : damage)
+      this.strike(
+        b,
+        b.exposed
+          ? damage * 2
+          : b.polar && b.route !== 8
+            ? damage * 0.35
+            : damage,
+      )
     else if (hull.some(([dx, dy, r]) => touches(b.x + dx, b.y + dy, r)))
       this.strike(b, damage * 0.5)
     else return
@@ -460,11 +507,18 @@ export class Flight {
     }
   }
 
+  protector(e: Enemy) {
+    return e.guard === undefined
+      ? undefined
+      : this.enemies.find((d) => d.id === e.guard && d.hp > 0)
+  }
   private damage(e: Enemy, amount: number) {
+    if (this.protector(e)) return
     if (
       (e.sniper ||
         e.midboss ||
         e.special === 'train' ||
+        e.special === 'rotor' ||
         e.special === 'barge') &&
       this.build.parts.includes('Lens')
     )
@@ -644,26 +698,32 @@ export class Flight {
   escortX(side: number) {
     return clamp(this.x + side * 39, 8, 352)
   }
+  private burstIndex = 0
   private fire() {
+    const alt = this.outfit.alternate
+    const triple = alt && this.plane === 'Kestrel'
     const level = this.gunLevel
     const atlas = this.plane === 'Atlas'
     const needle = this.plane === 'Needle'
     const interval =
-      (atlas ? 28 - level * 2 : 10 - level) /
+      (atlas
+        ? (28 - level * 2) * (alt ? 0.66 : 1)
+        : (10 - level) * (triple ? (this.burstIndex ? 0.44 : 2.25) : 1)) /
       (this.rate + this.build.rapid * 0.08)
     const elapsed = this.tick - this.lastShot + this.shotRemainder
     if (elapsed < interval) return
+    if (triple) this.burstIndex = (this.burstIndex + 1) % 3
     this.shotRemainder = elapsed - interval < 1 ? elapsed - interval : 0
     this.lastShot = this.tick
     this.cue('fire')
     const tuning = 1 + this.build.tuning * 0.08
     if (needle) {
-      const count = Math.ceil(level / 2)
+      const count = Math.ceil(level / 2) + (alt ? 1 : 0)
       const rail = (at: Point) => {
         for (let i = 0; i < count; i++)
           this.launch(
             'main',
-            { x: at.x + (i - (count - 1) / 2) * 11, y: at.y - 19 },
+            { x: at.x + (i - (count - 1) / 2) * (alt ? 24 : 11), y: at.y - 19 },
             0,
             13,
             ((2 + 0.55 * (level - 1)) * tuning) / count,
@@ -683,15 +743,15 @@ export class Flight {
           { x: this.escortX(side), y: this.y + (side ? 0 : -18) },
           0,
           5,
-          (5 + level * 1.4) * tuning,
-          4 + level,
+          (5 + level * 1.4) * tuning * (alt ? 0.63 : 1),
+          (4 + level) * (alt ? 0.65 : 1),
         )
       }
       return
     }
     const manta = this.plane === 'Manta'
     const target = manta && this.burst ? this.toughest() : undefined
-    const count = manta ? 2 * level + 1 : level + 1
+    const count = manta ? (alt ? level + 1 : 2 * level + 1) : level + 1
     for (let i = 0; i < count + (this.burst && !manta ? 2 : 0); i++) {
       const s = this.shots.find((b) => !b.active)
       if (!s) return
@@ -710,7 +770,7 @@ export class Flight {
       s.vx = fraction * (cross ? -2.9 : (level - 1) * 0.42)
       s.vy = -8
       if (manta) {
-        s.vx = fraction * (2.1 + level * 0.66)
+        s.vx = fraction * (alt ? 0.16 + (level - 1) * 0.36 : 2.1 + level * 0.66)
         if (target) {
           const a = Math.atan2(target.y - s.y, target.x - s.x)
           s.vx = 8 * Math.cos(a)
@@ -732,7 +792,13 @@ export class Flight {
     if (this.boss?.ready) return this.boss
     let best: Enemy | undefined
     for (const e of this.enemies)
-      if (e.hp > 0 && e.y >= 0 && e.y <= 480 && (!best || e.hp > best.hp))
+      if (
+        e.hp > 0 &&
+        e.y >= 0 &&
+        e.y <= 480 &&
+        !this.protector(e) &&
+        (!best || e.hp > best.hp)
+      )
         best = e
     return best
   }
@@ -937,13 +1003,21 @@ export class Flight {
         continue
       }
       const special =
-        pattern === 'layer' || pattern === 'train' || pattern === 'barge'
-          ? pattern
-          : undefined
+        pattern === 'pair'
+          ? 'barge'
+          : pattern === 'rotor' ||
+              pattern === 'layer' ||
+              pattern === 'train' ||
+              pattern === 'barge'
+            ? pattern
+            : undefined
       if (special === 'layer') this.lessons.add('Shoot mines to clear a path')
       if (special === 'train')
         this.lessons.add('Dodge the train’s marked cannon')
-      if (special === 'barge') this.lessons.add('Slip through gaps in the fan')
+      if (pattern === 'pair')
+        this.lessons.add('Shoot the linked drone to drop the shield')
+      if (special === 'rotor') this.lessons.add('Follow the turn of the fan')
+      if (pattern === 'barge') this.lessons.add('Slip through gaps in the fan')
       const sniper = pattern === 'sniper'
       const midboss = pattern === 'petrel'
       const item =
@@ -1003,6 +1077,21 @@ export class Flight {
           flash: 0,
           dropsPow: j === 0 || (this.tick < 420 && Math.abs(j) === 2),
         })
+        if (pattern === 'pair') {
+          const ship = this.enemies[this.enemies.length - 1]
+          const dx = lane < 180 ? 62 : -62
+          this.enemies.push({
+            ...ship,
+            id: ++this.serial,
+            x: lane + dx,
+            origin: lane + dx,
+            special: 'drone',
+            hp: 6,
+            radius: 15,
+            dropsPow: false,
+          })
+          ship.guard = this.serial
+        }
       }
     }
   }
@@ -1028,11 +1117,13 @@ export class Flight {
     b.sniper = aimed
     b.midboss = !!e.midboss
     b.source =
-      e.special === 'train'
-        ? 'Rail cannon'
-        : e.special === 'barge'
-          ? 'Barge fan'
-          : ''
+      e.special === 'rotor'
+        ? 'Turning fan'
+        : e.special === 'train'
+          ? 'Rail cannon'
+          : e.special === 'barge'
+            ? 'Barge fan'
+            : ''
     b.flagship = flagship
     b.closest = Infinity
     b.grazed = false
@@ -1110,6 +1201,16 @@ export class Flight {
         else if (age > 165) e.x += e.origin < 180 ? 3.25 : -3.25
         if (e.x < -54 || e.x > 414) e.hp = 0
         this.volley(e, age)
+      } else if (e.special === 'rotor') {
+        if (age <= 55) e.y += 1.85
+        e.angle = Math.PI / 2 + (age - 110) * 0.006 * (e.origin < 180 ? 1 : -1)
+        if (age >= 60 && age <= 160 && age % 50 === 10)
+          for (let j = -2; j <= 2; j++) this.shoot(e, j * 0.32)
+        if (age > 165) e.y += 3.3
+      } else if (e.special === 'drone') {
+        if (age <= 60) e.y += 1.85
+        if (age > 165) e.y += 3.3
+        e.x = e.origin + Math.sin(age / 26) * 12
       } else if (e.special === 'barge') {
         if (age <= 60) e.y += 1.85
         if (age === 85 || age === 155) {

@@ -32,11 +32,29 @@ const legacy = z.strictObject({
   exp: count,
   pilots: count,
   atolls: leg,
-  routes: z.record(z.string().regex(/^[2-6]$/), leg).optional(),
+  routes: z.record(z.string().regex(/^[2-9]$/), leg).optional(),
 })
 const rank = count.max(3)
 const profile = legacy
   .extend({
+    mastery: z
+      .partialRecord(
+        z.enum(planes),
+        z
+          .strictObject({
+            marks: count,
+            alternate: z.boolean().optional(),
+            challenge: z.boolean().optional(),
+            classic: z.boolean().optional(),
+          })
+          .refine(
+            (m) =>
+              (!m.alternate || m.marks >= 12) &&
+              (!m.challenge || m.marks >= 40) &&
+              (!m.classic || m.marks >= 60),
+          ),
+      )
+      .optional(),
     scrap: count,
     ranks: z.strictObject({ Magnet: rank, Plating: rank, Capacitor: rank }),
     fitted: z.enum(modules).nullable(),
@@ -57,7 +75,7 @@ const transfer = z
     log: profile,
     controls,
     plane: z.enum(planes),
-    route: count.min(1).max(6),
+    route: count.min(1).max(9),
   })
   .refine(
     (p) =>
@@ -249,6 +267,7 @@ export class FlightRecord {
       medals: f.medals,
       cleared: f.cleared,
       rescued: f.rescued,
+      challenge: f.outfit.rank >= 4 && f.outfit.alternate && !f.bombsUsed,
     }
     const checkpoint =
       !final && !exit && f.tick > 0 && f.tick <= 14400 && f.tick % 1800 === 0
@@ -264,6 +283,12 @@ export class FlightRecord {
       // leave the last playable break behind the paid sector.
       const sectors = Math.min(4, Math.floor(stats.tick / 3600))
       const paid = Math.min(sectors, r.sectors)
+      const marks = sectors - paid + (final && stats.cleared ? 2 : 0)
+      if (marks) {
+        const m = ((s.log.mastery ??= {})[stats.plane] ??= { marks: 0 })
+        m.marks += marks
+        if (final && stats.cleared && stats.challenge) m.challenge = true
+      }
       s.log.exp += result.exp - 50 * paid
       s.log.scrap += result.scrap - 10 * paid
       s.log.pilots += Math.max(0, stats.rescued - r.rescued)

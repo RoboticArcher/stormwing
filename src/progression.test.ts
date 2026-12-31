@@ -1,3 +1,4 @@
+import { outfit } from './mastery'
 import 'fake-indexeddb/auto'
 import { beforeEach, it, expect, vi } from 'vitest'
 import { Flight, STEP_MS } from './flight'
@@ -260,4 +261,77 @@ it('banks six Cadet clears from a fresh pilot and keeps all four unlocks through
   const restored = await readSave()
   expect(restored.log).toEqual(log)
   expect(planes.every((p) => available(restored.log, p))).toBe(true)
+})
+
+it('banks mastery once per sector and clear on the flown plane, including exits', async () => {
+  const record = new FlightRecord()
+  await record.begin()
+  const interrupted = new Flight()
+  interrupted.tick = 3600
+  await record.save(interrupted)
+  await record.save(interrupted)
+  const saved = await readSave()
+  const resumed = new FlightRecord(saved.run)
+  await resumed.save(Flight.restore(saved.run!.checkpoint!), false, true)
+  expect((await readSave()).log.mastery).toEqual({ Kestrel: { marks: 1 } })
+  for (let i = 0; i < 10; i++) {
+    const flight = new FlightRecord()
+    await flight.begin()
+    const f = new Flight(
+      'Standard',
+      false,
+      'Manta',
+      undefined,
+      false,
+      1,
+      undefined,
+      outfit({ marks: i * 6, alternate: true }),
+    )
+    f.tick = 14400
+    await flight.save(f)
+    if (i === 7) f.thunderclap()
+    f.boss = new Breakwater(1)
+    f.boss.hp = 0
+    await flight.save(f, true)
+    await expect(flight.save(f, true)).rejects.toThrow()
+    const m = (await readSave()).log.mastery!
+    expect(m.Kestrel!.marks).toBe(1)
+    expect(m.Manta!.marks).toBe(6 * (i + 1))
+    expect(!!m.Manta!.challenge).toBe(i >= 8)
+    expect(outfit(m.Manta).gold).toBe(i === 9)
+  }
+  for (const [i, n] of [4, 12, 24, 40, 60].entries()) {
+    expect(outfit({ marks: n - 1 }).rank).toBe(i)
+    expect(outfit({ marks: n }).rank).toBe(i + 1)
+  }
+})
+
+it('keeps alternate gun trade-offs through checkpoint and POW levels', async () => {
+  for (const plane of planes)
+    for (const power of [0, 8]) {
+      const f = new Flight(
+        'Standard',
+        false,
+        plane,
+        undefined,
+        true,
+        1,
+        undefined,
+        outfit({ marks: 60, alternate: true }),
+      )
+      f.power = power
+      f.advance(STEP_MS)
+      const rounds = f.shots.filter((s) => s.active)
+      if (plane === 'Needle') expect(rounds.length).toBe(power ? 4 : 2)
+      if (plane === 'Manta') expect(rounds.length).toBe(power ? 6 : 2)
+      if (plane === 'Atlas') expect(rounds[0].r).toBeLessThan(4 + f.gunLevel)
+      const copy = Flight.restore(f.checkpoint())
+      for (let i = 0; i < 18; i++)
+        for (const sim of [f, copy]) sim.advance(STEP_MS)
+      expect(copy.checkpoint()).toEqual(f.checkpoint())
+      if (plane === 'Kestrel' && !power)
+        expect(
+          f.cues.filter((c) => c.name === 'fire').map((c) => c.tick),
+        ).toEqual([0, 4, 8])
+    }
 })

@@ -25,9 +25,9 @@ export class Breakwater {
     const spec = routes[route - 1]
     this.name = spec.boss
     this.maxHp = this.hp = spec.hp
-    this.rail = route >= 4
+    this.rail = route >= 4 && route <= 6
     if (this.rail) this.guns = [turret(180)]
-    if (route === 2 || route === 5) this.guns = []
+    if (route === 2 || route === 5 || this.polar) this.guns = []
   }
   age = 0
   flash = 0
@@ -36,6 +36,19 @@ export class Breakwater {
   fan = 0
   phaseTick = 0
   wreck = 0
+  get polar() {
+    return this.route >= 7
+  }
+  get cycle() {
+    return Math.max(0, this.age - ENTRY) % 480
+  }
+  get unlit() {
+    return this.cycle < 240 ? -1 : 1
+  }
+  get fanAngle() {
+    const sweep = this.cycle < 240 ? this.cycle : 480 - this.cycle
+    return Math.PI / 2 + (sweep - 120) * 0.0035
+  }
   get ready() {
     return this.age >= ENTRY && this.hp > 0
   }

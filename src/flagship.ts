@@ -74,8 +74,59 @@ function paintFleet(scene: Phaser.Scene) {
       }
       c.restore()
     }
-    return { disc, panel, steel, scarlet, radial }
+    return { disc, panel, steel, scarlet, radial, wash }
   }
+  plate('glacier', 310, 132, (c) => {
+    const { panel, disc, radial, wash, steel } = tools(c)
+    const ceramic = wash(
+      0,
+      39,
+      '#384074',
+      '#66a7d6',
+      '#fafaff',
+      '#b4c5f5',
+      '#605491',
+    )
+    const prism = wash(
+      0,
+      33,
+      '#231842',
+      '#674bb2',
+      '#bb88fe',
+      '#57448d',
+      '#232245',
+    )
+    for (const side of [-1, 1]) {
+      c.save()
+      c.scale(side, 1)
+      panel('M0-34L55-21L93-34L142-29L127 13L78 33L42 20L0 36Z', steel(111), 3)
+      panel('M9-16L74-34L108-25L145-48L132-4L82 21L21 17Z', ceramic, 2.5)
+      panel('M111-23L138-39L122-13L107-7Z', prism)
+      panel('M17-19L45-51L69-35L53-19L61 22L30 33Z', ceramic, 2.5)
+      panel('M26-21L44-42L51-33L36-11L52 14L29 22Z', prism)
+      for (let i = 0; i < 4; i++) {
+        const y = -16 + i * 8
+        panel('M45 ' + y + 'l10 -5v4l-10 5Z', '#13244b', 0.7)
+      }
+      for (const x of [59, 118]) disc(x, 6, 2, '#fffce4', 1)
+      c.translate(86, 4)
+      panel('M-24-22L-14-44H14L24-22L30 10L17 34L0 41L-17 34L-30 10Z', prism, 3)
+      disc(0, 0, 29, ceramic, 2)
+      disc(0, 0, 23, ink, 1.5)
+      radial(16, 17, 2, 5, '#99b1ce')
+      disc(0, 0, 15, steel(13), 2)
+      disc(0, 0, 10, '#191c3b', 2)
+      panel('M-7-4L0 3L7-4V1L0 8L-7 1Z', '#ffb85e', 0)
+      c.restore()
+    }
+    panel('M-37-6L0-55L37-6L24 34L0 53L-24 34Z', ceramic, 3)
+    c.translate(0, 10)
+    disc(0, 0, 32, ink, 2)
+    radial(18, 26, 3, 4, '#cbdcff')
+    disc(0, 0, 24, wash(0, 20, '#76134a', '#ff4736', '#ffd960'), 2)
+    panel('M0-19L14 0L0 19L-14 0Z', '#fff9b8', 2)
+    panel('M0-9L6 0L0 9L-6 0Z', '#ff5939', 0)
+  })
   plate('locomotive', 300, 122, (c) => {
     const { panel, steel, scarlet, disc, radial } = tools(c)
     const brass = c.createLinearGradient(0, -32, 0, 36)
@@ -263,7 +314,7 @@ export class FlagshipView {
       return
     }
     const { x, y, age, wreck } = b
-    const key = b.rail ? 'locomotive' : 'dreadnought'
+    const key = b.polar ? 'glacier' : b.rail ? 'locomotive' : 'dreadnought'
     this.ship.setTexture(key)
     this.shadow.setTexture(key)
     if (b.route % 3 !== 0)
@@ -295,11 +346,58 @@ export class FlagshipView {
     const t = !b.exposed ? 0 : reduced ? 1 : Math.min(1, b.phaseTick / 32)
     this.plates.forEach((p, i) => {
       const sign = i * 2 - 1
+      if (b.polar) p.setTint(0x97a4ff)
+      else p.clearTint()
       p.setVisible(t < 1)
         .setAlpha((1 - t) * fade)
         .setPosition(x + sign * t * 72, y + 10 + t * t * 96)
         .setRotation(-sign * t * 2)
     })
+    if (b.polar && !wreck) {
+      if (b.route !== 8) {
+        const sx = x - b.unlit * 86,
+          sy = y + 4
+        const phase = b.cycle % 240
+        g.fillStyle(0x8046ff, 0.6).fillCircle(sx, sy, 32)
+        g.lineStyle(3, 0xc69aff).strokeCircle(sx, sy, 32)
+        g.lineStyle(2, 0xffffff)
+          .beginPath()
+          .arc(
+            sx,
+            sy,
+            35,
+            -Math.PI / 2,
+            -Math.PI / 2 + 6.28 * (1 - phase / 240),
+          )
+          .strokePath()
+        g.fillStyle(0x31165d, 0.94).fillCircle(sx, sy, 17)
+        g.lineStyle(2.5, 0xf1cdff)
+          .beginPath()
+          .moveTo(sx, sy - 11)
+          .lineTo(sx + 10, sy - 7)
+          .lineTo(sx + 9, sy + 3)
+          .lineTo(sx, sy + 12)
+          .lineTo(sx - 9, sy + 3)
+          .lineTo(sx - 10, sy - 7)
+          .closePath()
+          .strokePath()
+        if (b.flash && !reduced)
+          g.lineStyle(2, 0xffea95).strokeCircle(x + b.unlit * 86, sy, 27)
+      }
+      if (b.fan && b.route !== 7) {
+        for (let j = -3; j <= 3; j++) {
+          const a = b.fanAngle + j * 0.27
+          const dx = Math.cos(a),
+            dy = Math.sin(a)
+          g.lineStyle(2, 0xffca76, 0.78).lineBetween(
+            x + dx * 10,
+            y + 42 + dy * 10,
+            x + dx * 26,
+            y + 42 + dy * 26,
+          )
+        }
+      }
+    }
     if (!wreck && b.exposed) {
       const a = reduced ? 0 : age * 0.038
       for (let i = 0; i < 4; i++)

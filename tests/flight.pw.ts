@@ -326,7 +326,7 @@ for (const [width, height] of [
       await page.goto('/')
       await expect(page.locator('#launch')).toBeEnabled()
       await page.locator('#map').tap()
-      await expect(page.locator('#ports button:disabled')).toHaveCount(5)
+      await expect(page.locator('#ports button:disabled')).toHaveCount(8)
       await page.locator('#closeChart').tap()
       await page.evaluate(
         () =>
