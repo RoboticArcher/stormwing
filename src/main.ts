@@ -2,7 +2,7 @@ import { CombatView } from './combat'
 import { Engine } from './sound'
 import Phaser from 'phaser'
 import { Flight, clamp, DURATION, CORE } from './flight'
-import { paintAtolls } from './terrain'
+import { Atolls } from './terrain'
 import { readControls, saveControls, recordScore } from './preferences'
 
 const element = (id: string) => document.getElementById(id)!
@@ -256,14 +256,23 @@ pad.onpointercancel = pad.onlostpointercapture = (e) => {
 }
 document.oncontextmenu = () => false
 
+const resolution = Math.min(2, Math.max(1, Math.ceil(window.devicePixelRatio)))
 class Sky extends Phaser.Scene {
   private combat!: CombatView
   private plane!: Phaser.GameObjects.Image
   private core!: Phaser.GameObjects.Arc
   private shadow!: Phaser.GameObjects.Image
-  private sea!: Phaser.GameObjects.TileSprite
+  private sea!: Atolls
   private bullets: Phaser.GameObjects.Image[] = []
-  private flash: Phaser.GameObjects.Arc[] = []
+  private flash: Phaser.GameObjects.Image[] = []
+  private prop!: Phaser.GameObjects.Image
+  private trail!: Phaser.GameObjects.Graphics
+  private history = Array.from({ length: 15 }, () => ({
+    x: 0,
+    y: 0,
+    tick: -100,
+  }))
+  private lastFlight?: Flight
   private previousX = 180
 
   preload() {
@@ -271,11 +280,8 @@ class Sky extends Phaser.Scene {
   }
 
   create() {
-    this.cameras.main.setZoom(2).centerOn(180, 240)
-    const chart = this.textures.createCanvas('chart', 720, 1920)!
-    paintAtolls(chart.context)
-    chart.refresh()
-    this.sea = this.add.tileSprite(180, 240, 720, 960, 'chart').setScale(0.5)
+    this.cameras.main.setZoom(resolution).centerOn(180, 240)
+    this.sea = new Atolls(this)
     this.combat = new CombatView(this)
     this.shadow = this.add
       .image(0, 0, 'kestrel')
@@ -300,8 +306,10 @@ class Sky extends Phaser.Scene {
         .setScale(0.5)
         .setVisible(false),
     )
+    this.prop = this.add.image(0, 0, 'prop').setDepth(6)
+    this.trail = this.add.graphics().setDepth(1)
     this.flash = [-1, 1].map(() =>
-      this.add.circle(0, 0, 4, 0xffef91).setDepth(6),
+      this.add.image(0, 0, 'flare').setScale(0.5).setDepth(6),
     )
     this.plane = this.add
       .image(0, 0, 'kestrel')
@@ -313,6 +321,39 @@ class Sky extends Phaser.Scene {
       .setStrokeStyle(1.5, 0x07182e)
     launch.textContent = 'Launch'
     launch.disabled = false
+  }
+
+  private contrails(reduced: boolean) {
+    const g = this.trail.clear()
+    if (this.lastFlight !== sim) {
+      this.lastFlight = sim
+      this.previousX = sim.x
+      for (const p of this.history) p.tick = -100
+    }
+    if (reduced) return
+    const { x, y, tick } = sim
+    const head = this.history[tick % this.history.length]
+    head.x = x
+    head.y = y
+    head.tick = tick
+    let previous = head
+    for (let age = 1; age < this.history.length; age++) {
+      const point =
+        this.history[(tick + this.history.length - age) % this.history.length]
+      if (point.tick !== tick - age || point.tick < 0) continue
+      const fade = 1 - age / this.history.length
+      g.lineStyle(1 + 2 * fade, 0xdcffff, fade * 0.64)
+      for (const side of [-1, 1]) {
+        const offset = 19 * side
+        g.lineBetween(
+          previous.x + offset,
+          previous.y + 5 + (tick - previous.tick) * 4,
+          point.x + offset,
+          point.y + 5 + age * 4,
+        )
+      }
+      previous = point
+    }
   }
 
   update(_time: number, delta: number) {
@@ -333,11 +374,20 @@ class Sky extends Phaser.Scene {
     this.combat.draw(sim, reduced)
     sound.play(sim)
     sim.cues.length = 0
-    if (!reduced) this.sea.tilePositionY = -((tick * 1.5) % 1920)
+    this.sea.draw(reduced ? 0 : tick, reduced)
+    this.contrails(reduced)
     const bank = reduced ? 0 : clamp((x - this.previousX) * 1.2, -12, 12)
     this.previousX = x
     this.plane.setPosition(x, y).setAngle(bank)
     this.shadow.setPosition(x + 9, y + 14).setAngle(bank)
+    const roll = (bank * Math.PI) / 180
+    this.prop
+      .setPosition(x + 18 * Math.sin(roll), y - 18 * Math.cos(roll))
+      .setAngle(bank)
+      .setScale(
+        reduced ? 0.45 : 0.12 + 0.41 * Math.abs(Math.cos(tick * 0.69)),
+        0.5,
+      )
     this.core.setPosition(x, y)
     for (let i = 0; i < shots.length; i++) {
       const s = shots[i]
@@ -353,7 +403,10 @@ class Sky extends Phaser.Scene {
     for (let i = 0; i < 2; i++)
       this.flash[i]
         .setVisible(!reduced && tick - sim.lastShot <= 2)
-        .setPosition(x + 22 * i - 11, y - 13)
+        .setPosition(
+          x + 22 * i - 11 + 14 * Math.sin(roll),
+          y - 15 + (22 * i - 11) * Math.sin(roll),
+        )
     if (sim.done) finish()
   }
 }
@@ -361,8 +414,8 @@ class Sky extends Phaser.Scene {
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: field,
-  width: 720,
-  height: 960,
+  width: 360 * resolution,
+  height: 480 * resolution,
   scene: Sky,
   audio: { noAudio: true },
   input: { mouse: false, touch: false, keyboard: false },
